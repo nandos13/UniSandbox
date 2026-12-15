@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/UniSandbox/UniSandbox.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/UniSandbox.Tests/UniSandbox.Tests.csproj" />
+  </Folder>
 </Solution>
