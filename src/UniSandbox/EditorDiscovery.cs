@@ -34,8 +34,10 @@ namespace UniSandbox
                     if (!UnityVersion.TryParse(Path.GetFileName(folder), out UnityVersion version)) continue;
                     if (installs.Exists(install => install.Version == version)) continue;
 
-                    string executablePath = Path.Combine(folder, "Editor", "Unity");
-                    if (File.Exists(executablePath)) installs.Add(new(version, folder, executablePath));
+                    string editorFolder = Path.Combine(folder, "Editor");
+                    string executablePath = Path.Combine(editorFolder, "Unity");
+                    if (File.Exists(executablePath))
+                        installs.Add(new(version, folder, executablePath, Path.Combine(editorFolder, "Data")));
                 }
             }
 

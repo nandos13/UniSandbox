@@ -33,9 +33,15 @@ namespace UniSandbox.Tests
 
             Assert.That(installs, Is.EqualTo(new[]
             {
-                new EditorInstall(Version("2023.2.22f1"), older, Path.Combine(older, "Editor", "Unity")),
-                new EditorInstall(Version("6000.5.6f1"), newer, Path.Combine(newer, "Editor", "Unity")),
+                Expected(Version("2023.2.22f1"), older),
+                Expected(Version("6000.5.6f1"), newer),
             }));
+
+            static EditorInstall Expected(UnityVersion version, string folder) => new(
+                version,
+                folder,
+                Path.Combine(folder, "Editor", "Unity"),
+                Path.Combine(folder, "Editor", "Data"));
         }
 
         [Test]
