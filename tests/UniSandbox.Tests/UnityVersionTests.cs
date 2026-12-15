@@ -67,6 +67,12 @@ namespace UniSandbox.Tests
             Assert.That(versions.Select(version => version.ToString()), Is.EqualTo(expected));
         }
 
+        [Test]
+        public void Line_IsTheMajorAndMinorVersion()
+        {
+            Assert.That(Parse("6000.0.85f2").Line, Is.EqualTo(new UnityVersionLine(6000, 0)));
+        }
+
         private static UnityVersion Parse(string text)
         {
             Assert.That(UnityVersion.TryParse(text, out UnityVersion version), Is.True, text);

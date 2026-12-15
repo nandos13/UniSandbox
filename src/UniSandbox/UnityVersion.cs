@@ -8,6 +8,8 @@ namespace UniSandbox
         int Major, int Minor, int Patch, UnityReleaseType ReleaseType, int Revision)
         : IComparable<UnityVersion>
     {
+        public UnityVersionLine Line => new(Major, Minor);
+
         public static bool TryParse(string? text, out UnityVersion version)
         {
             version = default;

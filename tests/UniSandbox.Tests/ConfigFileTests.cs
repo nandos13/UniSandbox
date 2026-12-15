@@ -1,0 +1,99 @@
+using System.Text.Json;
+
+namespace UniSandbox.Tests
+{
+    internal sealed class ConfigFileTests
+    {
+        private string m_root = "";
+
+        [SetUp]
+        public void SetUp()
+        {
+            m_root = Directory.CreateTempSubdirectory("UniSandbox.Tests-").FullName;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Directory.Delete(m_root, recursive: true);
+        }
+
+        [Test]
+        public void Load_ReadsEveryKey()
+        {
+            string path = WriteConfig(m_root, """
+                {
+                  // A comment.
+                  "sandboxDir": "Build/Sandboxes",
+                  "editors": ["6000.0", "6000.5.6f1",],
+                  "packages": ["UnityPackage"],
+                }
+                """);
+
+            ConfigFile config = ConfigFile.Load(path);
+
+            Assert.That(config.SandboxDir, Is.EqualTo("Build/Sandboxes"));
+            Assert.That(config.Editors, Is.EqualTo(new[] { "6000.0", "6000.5.6f1" }));
+            Assert.That(config.Packages, Is.EqualTo(new[] { "UnityPackage" }));
+        }
+
+        [TestCase("""{ "editors": [], "packages": [] }""")]
+        [TestCase("""{ "editors": [], "packages": [], "sandboxDir": null }""")]
+        public void Load_LeavesAnOmittedSandboxDirNull(string json)
+        {
+            string path = WriteConfig(m_root, json);
+
+            Assert.That(ConfigFile.Load(path).SandboxDir, Is.Null);
+        }
+
+        [TestCase("")]
+        [TestCase("null")]
+        [TestCase("[]")]
+        [TestCase("""{ "editors": [], "packages": [] """)]
+        [TestCase("""{ "packages": [] }""")]
+        [TestCase("""{ "editors": [] }""")]
+        [TestCase("""{ "editors": null, "packages": [] }""")]
+        [TestCase("""{ "editors": "6000.0", "packages": [] }""")]
+        [TestCase("""{ "editors": [], "packages": [], "editor": [] }""")]
+        [TestCase("""{ "Editors": [], "packages": [] }""")]
+        public void Load_RejectsAnythingElse(string json)
+        {
+            string path = WriteConfig(m_root, json);
+
+            Assert.That(() => ConfigFile.Load(path), Throws.InstanceOf<JsonException>());
+        }
+
+        [Test]
+        public void Find_SearchesParentFolders()
+        {
+            string path = WriteConfig(m_root, "{}");
+            string start = Directory.CreateDirectory(Path.Combine(m_root, "a", "b")).FullName;
+
+            Assert.That(ConfigFile.Find(start), Is.EqualTo(path));
+        }
+
+        [Test]
+        public void Find_TakesTheNearestFile()
+        {
+            WriteConfig(m_root, "{}");
+            string nearest = WriteConfig(Path.Combine(m_root, "a"), "{}");
+            string start = Directory.CreateDirectory(Path.Combine(m_root, "a", "b")).FullName;
+
+            Assert.That(ConfigFile.Find(start), Is.EqualTo(nearest));
+        }
+
+        [Test]
+        public void Find_ReturnsNullWithoutAFile()
+        {
+            Assert.That(ConfigFile.Find(m_root), Is.Null);
+        }
+
+        private static string WriteConfig(string folder, string json)
+        {
+            Directory.CreateDirectory(folder);
+            string path = Path.Combine(folder, ConfigFile.FileName);
+            File.WriteAllText(path, json);
+            return path;
+        }
+    }
+}
