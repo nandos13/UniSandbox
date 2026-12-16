@@ -7,13 +7,22 @@ namespace UniSandbox
     {
         public static int RunBatchMode(EditorInstall install, string logPath, params string[] arguments)
         {
-            ProcessStartInfo startInfo = new(install.ExecutablePath) { UseShellExecute = false };
+            // The editor's own output is read and dropped. Everything in it but an abort message is also in the log,
+            // which the caller reports from.
+            ProcessStartInfo startInfo = new(install.ExecutablePath)
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
             foreach (string argument in new[] { "-batchmode", "-nographics", "-quit", "-logFile", logPath })
                 startInfo.ArgumentList.Add(argument);
             foreach (string argument in arguments) startInfo.ArgumentList.Add(argument);
 
             using Process process = Process.Start(startInfo)
                 ?? throw new InvalidOperationException($"Couldn't start {install.ExecutablePath}.");
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
             process.WaitForExit();
             return process.ExitCode;
         }

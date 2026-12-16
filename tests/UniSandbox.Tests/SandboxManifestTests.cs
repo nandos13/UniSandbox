@@ -60,7 +60,8 @@ namespace UniSandbox.Tests
             {
                 ("com.example.package", "file:../../../UnityPackage"),
                 ("com.unity.ide.rider", "3.0.39"),
-            });
+            },
+            testables: new[] { "com.example.package" });
 
             JsonNode manifest = JsonNode.Parse(File.ReadAllText(path))!;
             Assert.That(manifest["dependencies"]!.ToJsonString(), Is.EqualTo(
@@ -81,10 +82,10 @@ namespace UniSandbox.Tests
                 }
                 """);
 
-            SandboxManifest.SetDependencies(path, new[]
-            {
-                ("com.example.package", "file:../Snapshots/com.example.package.tgz"),
-            });
+            SandboxManifest.SetDependencies(
+                path,
+                new[] { ("com.example.package", "file:../Snapshots/com.example.package.tgz") },
+                testables: new[] { "com.example.package" });
 
             Assert.That(JsonNode.Parse(File.ReadAllText(path))!["dependencies"]!.ToJsonString(), Is.EqualTo(
                 """{"com.unity.modules.ai":"1.0.0","com.example.package":"file:../Snapshots/com.example.package.tgz"}"""));
@@ -95,10 +96,50 @@ namespace UniSandbox.Tests
         {
             string path = WriteManifest("{}");
 
-            SandboxManifest.SetDependencies(path, new[] { ("com.example.package", "file:../Package") });
+            SandboxManifest.SetDependencies(
+                path, new[] { ("com.example.package", "file:../Package") }, testables: new[] { "com.example.package" });
 
             Assert.That(JsonNode.Parse(File.ReadAllText(path))!["dependencies"]!.ToJsonString(), Is.EqualTo(
                 """{"com.example.package":"file:../Package"}"""));
+        }
+
+        [Test]
+        public void SetDependencies_AddsTestablesAndKeepsTheOthers()
+        {
+            string path = WriteManifest("""{ "testables": ["com.unity.other", "com.example.harness"] }""");
+
+            SandboxManifest.SetDependencies(
+                path, Array.Empty<(string, string)>(), testables: new[] { "com.example.package", "com.example.harness" });
+
+            Assert.That(JsonNode.Parse(File.ReadAllText(path))!["testables"]!.ToJsonString(), Is.EqualTo(
+                """["com.unity.other","com.example.harness","com.example.package"]"""));
+        }
+
+        [Test]
+        public void SetDependencies_RemovesTheTestableOfARemovedFileEntry()
+        {
+            string path = WriteManifest("""
+                {
+                  "dependencies": { "com.example.removed": "file:../../../Removed" },
+                  "testables": ["com.example.removed", "com.unity.other"]
+                }
+                """);
+
+            SandboxManifest.SetDependencies(
+                path, new[] { ("com.example.package", "file:../Package") }, testables: new[] { "com.example.package" });
+
+            Assert.That(JsonNode.Parse(File.ReadAllText(path))!["testables"]!.ToJsonString(), Is.EqualTo(
+                """["com.unity.other","com.example.package"]"""));
+        }
+
+        [Test]
+        public void SetDependencies_LeavesOutAnEmptyTestablesList()
+        {
+            string path = WriteManifest("""{ "testables": [] }""");
+
+            SandboxManifest.SetDependencies(path, Array.Empty<(string, string)>(), testables: Array.Empty<string>());
+
+            Assert.That(JsonNode.Parse(File.ReadAllText(path))!["testables"], Is.Null);
         }
 
         private string WriteManifest(string json)

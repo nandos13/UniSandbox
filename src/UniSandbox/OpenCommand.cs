@@ -61,7 +61,7 @@ namespace UniSandbox
                 }
 
                 if (live && !editor.IsPrimary) WriteLiveWarning(editor.Line);
-                if (!SandboxBuilder.Prepare(config, editor, useLive)) return 1;
+                if (!SandboxBuilder.Prepare(config, editor, useLive, out _)) return 1;
 
                 EditorInstall install = SandboxBuilder.GetInstall(editor);
                 string logPath = SandboxBuilder.GetLogPath(editor.SandboxFolder, "unisandbox-editor.log");

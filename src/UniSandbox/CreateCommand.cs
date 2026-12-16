@@ -28,32 +28,25 @@ namespace UniSandbox
                     return 1;
                 }
 
-                if (!CommandHelpers.TryResolveConfig(configFile, out ResolvedConfig? resolved)) return 1;
-                if (!TrySelectEditors(resolved.Editors, lines, out List<ConfiguredEditor> selected)) return 1;
+                if (!CommandHelpers.TryResolveConfig(configFile, out ResolvedConfig? config)) return 1;
+                if (!CommandHelpers.TrySelectEditors(config.Editors, lines, out List<ConfiguredEditor> selected))
+                    return 1;
 
                 bool succeeded = true;
                 foreach (ConfiguredEditor editor in selected)
                 {
                     Console.WriteLine();
-                    if (SandboxLock.IsOpen(editor.SandboxFolder))
+                    if (CommandHelpers.FindReasonToSkip(config, editor) is string reason)
                     {
-                        Console.WriteLine($"{editor.Line}: skipped, because its sandbox is open in an editor");
+                        Console.WriteLine($"{editor.Line}: skipped, because {reason}");
                         continue;
                     }
 
-                    if (editor.IsPrimary
-                        && CommandHelpers.FindOtherOpenLiveSandbox(resolved, editor) is ConfiguredEditor other)
-                    {
-                        Console.WriteLine(
-                            $"{editor.Line}: skipped, because {other.Line}'s sandbox is open with the live " +
-                            "package folders");
-                        continue;
-                    }
-
-                    if (SandboxBuilder.Create(resolved, editor)) continue;
+                    SandboxResult result = SandboxBuilder.Create(config, editor, out _);
+                    if (result == SandboxResult.Ready) continue;
 
                     succeeded = false;
-                    if (editor.IsPrimary && selected.Count > 1)
+                    if (result == SandboxResult.Failed && editor.IsPrimary && selected.Count > 1)
                     {
                         Console.Error.WriteLine(
                             $"{editor.Line}: stopping, because the other sandboxes' snapshots need the primary's " +
@@ -62,36 +55,8 @@ namespace UniSandbox
                     }
                 }
 
-                if (Directory.Exists(resolved.SandboxRoot) && Git.IsIgnored(resolved.SandboxRoot) == false)
-                {
-                    Console.Error.WriteLine();
-                    Console.Error.WriteLine(
-                        $"Warning: git doesn't ignore {Path.GetRelativePath(resolved.Folder, resolved.SandboxRoot)}. " +
-                        "Add it to your .gitignore, so the sandboxes are never committed.");
-                }
-
+                CommandHelpers.WarnIfSandboxesNotIgnored(config);
                 return succeeded ? 0 : 1;
-
-                static bool TrySelectEditors(
-                    List<ConfiguredEditor> editors, string[] lines, out List<ConfiguredEditor> selected)
-                {
-                    if (lines.Length == 0)
-                    {
-                        selected = editors;
-                        return true;
-                    }
-
-                    selected = new();
-                    bool allFound = true;
-                    foreach (string text in lines)
-                    {
-                        ConfiguredEditor? editor = CommandHelpers.FindEditor(editors, text);
-                        if (editor is null) allFound = false;
-                        else if (!selected.Contains(editor)) selected.Add(editor);
-                    }
-
-                    return allFound;
-                }
             }
         }
     }

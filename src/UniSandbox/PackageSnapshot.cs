@@ -15,6 +15,42 @@ namespace UniSandbox
 
         public static string GetReference(string packageName) => $"file:../{FolderName}/{packageName}.tgz";
 
+        public static List<string> DeleteOthers(string sandboxFolder, IReadOnlyCollection<string> packageNames)
+        {
+            List<string> deleted = new();
+            string folder = Path.Combine(sandboxFolder, FolderName);
+            if (!Directory.Exists(folder)) return deleted;
+
+            foreach (string path in Directory.GetFiles(folder))
+            {
+                if (packageNames.Any(name => path == GetPath(sandboxFolder, name))) continue;
+
+                File.Delete(path);
+                deleted.Add(path);
+            }
+
+            deleted.Sort(StringComparer.Ordinal);
+            return deleted;
+        }
+
+        public static string GetSourcePath(
+            string sandboxFolder, IEnumerable<ConfiguredPackage> packages, string pathInSandbox)
+        {
+            string path = Path.GetFullPath(pathInSandbox, sandboxFolder);
+            string cacheFolder = Path.Combine(sandboxFolder, "Library", "PackageCache") + Path.DirectorySeparatorChar;
+            if (!path.StartsWith(cacheFolder, StringComparison.Ordinal)) return path;
+
+            // The editor unpacks a snapshot to Library/PackageCache/<name>@<suffix>/.
+            string pathInCache = path[cacheFolder.Length..];
+            int separator = pathInCache.IndexOf(Path.DirectorySeparatorChar);
+            int at = pathInCache.IndexOf('@');
+            if (separator < 0 || at < 0 || at > separator) return path;
+
+            string name = pathInCache[..at];
+            ConfiguredPackage? package = packages.FirstOrDefault(candidate => candidate.Name == name);
+            return package is null ? path : Path.Combine(package.Folder, pathInCache[(separator + 1)..]);
+        }
+
         public static List<string> FindFiles(string packageFolder, string excludedFolder)
         {
             List<string> files = new();

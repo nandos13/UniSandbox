@@ -93,6 +93,40 @@ namespace UniSandbox
             return editor;
         }
 
+        public static bool TrySelectEditors(
+            List<ConfiguredEditor> editors, IReadOnlyCollection<string> lines, out List<ConfiguredEditor> selected)
+        {
+            HashSet<ConfiguredEditor> found = new();
+            bool allFound = true;
+            foreach (string text in lines)
+            {
+                ConfiguredEditor? editor = FindEditor(editors, text);
+                if (editor is null) allFound = false;
+                else found.Add(editor);
+            }
+
+            selected = lines.Count == 0 ? new(editors) : editors.FindAll(found.Contains);
+            return allFound;
+        }
+
+        public static string? FindReasonToSkip(ResolvedConfig config, ConfiguredEditor editor)
+        {
+            if (SandboxLock.IsOpen(editor.SandboxFolder)) return "its sandbox is open in an editor";
+            if (editor.IsPrimary && FindOtherOpenLiveSandbox(config, editor) is ConfiguredEditor other)
+                return $"{other.Line}'s sandbox is open with the live package folders";
+            return null;
+        }
+
+        public static void WarnIfSandboxesNotIgnored(ResolvedConfig config)
+        {
+            if (!Directory.Exists(config.SandboxRoot) || Git.IsIgnored(config.SandboxRoot) != false) return;
+
+            Console.Error.WriteLine();
+            Console.Error.WriteLine(
+                $"Warning: git doesn't ignore {Path.GetRelativePath(config.Folder, config.SandboxRoot)}. Add it to " +
+                "your .gitignore, so the sandboxes are never committed.");
+        }
+
         public static ConfiguredEditor? FindOtherOpenLiveSandbox(ResolvedConfig config, ConfiguredEditor editor)
         {
             foreach (ConfiguredEditor other in config.Editors)

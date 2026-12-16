@@ -28,7 +28,8 @@ namespace UniSandbox
             }
         }
 
-        public static void SetDependencies(string manifestPath, IEnumerable<(string Name, string Version)> dependencies)
+        public static void SetDependencies(
+            string manifestPath, IEnumerable<(string Name, string Version)> dependencies, IEnumerable<string> testables)
         {
             JsonObject manifest = JsonNode.Parse(File.ReadAllText(manifestPath)) as JsonObject
                 ?? throw new JsonException($"{manifestPath} isn't a JSON object.");
@@ -45,6 +46,22 @@ namespace UniSandbox
                 .ToList();
             foreach (string name in staleNames) existing.Remove(name);
             foreach ((string name, string version) in entries) existing[name] = version;
+
+            List<string> testableNames = new();
+            if (manifest["testables"] is JsonArray existingTestables)
+            {
+                foreach (JsonNode? node in existingTestables)
+                {
+                    if (node is JsonValue value && value.TryGetValue(out string? name) && !staleNames.Contains(name))
+                        testableNames.Add(name);
+                }
+            }
+
+            foreach (string name in testables)
+                if (!testableNames.Contains(name)) testableNames.Add(name);
+
+            if (testableNames.Count == 0) manifest.Remove("testables");
+            else manifest["testables"] = new JsonArray(testableNames.Select(name => (JsonNode?)name).ToArray());
 
             using FileStream stream = File.Create(manifestPath);
             using (Utf8JsonWriter writer = new(stream, new JsonWriterOptions { Indented = true }))

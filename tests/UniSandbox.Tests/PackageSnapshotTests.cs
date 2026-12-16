@@ -134,6 +134,51 @@ namespace UniSandbox.Tests
             Assert.That(ReadEntries(snapshot)["package/package.json"], Is.EqualTo("""{ "name": "com.example.package" }"""));
         }
 
+        [Test]
+        public void DeleteOthers_DeletesEverySnapshotButTheGivenPackages()
+        {
+            string sandbox = Path.Combine(m_root, "Sandbox");
+            string kept = PackageSnapshot.GetPath(sandbox, "com.example.package");
+            string removed = PackageSnapshot.GetPath(sandbox, "com.example.removed");
+            foreach (string path in new[] { kept, removed, kept + ".new" }) WriteFile(path, "");
+
+            List<string> deleted = PackageSnapshot.DeleteOthers(sandbox, new[] { "com.example.package" });
+
+            Assert.That(deleted, Is.EqualTo(new[] { kept + ".new", removed }));
+            Assert.That(Directory.GetFiles(Path.GetDirectoryName(kept)!), Is.EqualTo(new[] { kept }));
+        }
+
+        [Test]
+        public void DeleteOthers_DoesNothingWithoutSnapshots()
+        {
+            Assert.That(PackageSnapshot.DeleteOthers(m_root, new[] { "com.example.package" }), Is.Empty);
+        }
+
+        [TestCase("Library/PackageCache/com.example.package@3b0f37b0c1cf/Runtime/Greeting.cs")]
+        [TestCase("/repo/Sandboxes/6000.5/Library/PackageCache/com.example.package@3b0f37b0c1cf/Runtime/Greeting.cs")]
+        public void GetSourcePath_MapsAPackageCachePathToThePackageFolder(string path)
+        {
+            Assert.That(
+                PackageSnapshot.GetSourcePath("/repo/Sandboxes/6000.5", Packages, path),
+                Is.EqualTo("/repo/UnityPackage/Runtime/Greeting.cs"));
+        }
+
+        [TestCase("Assets/Probe.cs", "/repo/Sandboxes/6000.5/Assets/Probe.cs")]
+        [TestCase("/repo/UnityPackage/Runtime/Greeting.cs", "/repo/UnityPackage/Runtime/Greeting.cs")]
+        [TestCase(
+            "Library/PackageCache/com.unity.ide.rider@a1b2c3d4e5f6/Rider/Editor/Util.cs",
+            "/repo/Sandboxes/6000.5/Library/PackageCache/com.unity.ide.rider@a1b2c3d4e5f6/Rider/Editor/Util.cs")]
+        public void GetSourcePath_GivesAnyOtherPathInFull(string path, string expected)
+        {
+            Assert.That(PackageSnapshot.GetSourcePath("/repo/Sandboxes/6000.5", Packages, path), Is.EqualTo(expected));
+        }
+
+        private static ConfiguredPackage[] Packages => new[]
+        {
+            new ConfiguredPackage("/repo/UnityPackage", "com.example.package"),
+            new ConfiguredPackage("/repo/TestHarness", "com.example.harness"),
+        };
+
         private void WriteFile(string relativePath, string contents)
         {
             string path = Path.Combine(m_root, relativePath);
