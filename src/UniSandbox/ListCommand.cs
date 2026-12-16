@@ -1,30 +1,21 @@
 using System.CommandLine;
 using System.Runtime.Versioning;
-using System.Text.Json;
 
 namespace UniSandbox
 {
     internal static class ListCommand
     {
-        public static Command Create()
+        public static Command Create(Option<FileInfo> configOption)
         {
             Option<bool> verboseOption = new("--verbose")
             {
                 Description = "Also shows each editor's folder, compiler and .NET host paths.",
             };
-            Option<FileInfo> configOption = new("--config")
-            {
-                HelpName = "path",
-                Description = $"The config file to use. Without it, the nearest {ConfigFile.FileName} in the " +
-                    "current folder or a parent folder is used.",
-            };
-            configOption.AcceptExistingOnly();
             Command command = new(
                 "list",
                 $"Lists the Unity editors and packages configured in {ConfigFile.FileName}. Without a config " +
                 "file, lists the Unity editors installed through Unity Hub.");
             command.Options.Add(verboseOption);
-            command.Options.Add(configOption);
             command.SetAction(parseResult => Execute(
                 parseResult.GetValue(verboseOption), parseResult.GetValue(configOption)));
             return command;
@@ -37,29 +28,10 @@ namespace UniSandbox
                     return 1;
                 }
 
-                string? configPath = configFile?.FullName ?? ConfigFile.Find(Environment.CurrentDirectory);
+                string? configPath = CommandHelpers.FindConfigPath(configFile);
                 ConfigFile? config = null;
-                if (configPath is not null)
-                {
-                    try
-                    {
-                        config = ConfigFile.Load(configPath);
-                    }
-                    catch (JsonException exception)
-                    {
-                        Console.Error.WriteLine($"{configPath}: {exception.Message}");
-                        return 1;
-                    }
-                }
-
-                List<string> installRoots = EditorDiscovery.GetHubInstallRoots();
-                List<EditorInstall> installs = EditorDiscovery.FindInstalls(installRoots);
-                if (installs.Count == 0)
-                {
-                    Console.Error.WriteLine("No Unity editors found. Searched:");
-                    foreach (string root in installRoots) Console.Error.WriteLine($"  {root}");
-                    return 1;
-                }
+                if (configPath is not null && !CommandHelpers.TryLoadConfig(configPath, out config)) return 1;
+                if (!CommandHelpers.TryFindInstalls(out List<EditorInstall> installs)) return 1;
 
                 if (config is null)
                 {
@@ -76,8 +48,7 @@ namespace UniSandbox
                 if (resolved.Problems.Count == 0) return 0;
 
                 Console.Error.WriteLine();
-                Console.Error.WriteLine("Problems:");
-                foreach (string problem in resolved.Problems) Console.Error.WriteLine($"  {problem}");
+                CommandHelpers.WriteProblems(resolved.Problems);
                 return 1;
 
                 static void WriteInstalledEditors(List<EditorInstall> installs, bool verbose)
