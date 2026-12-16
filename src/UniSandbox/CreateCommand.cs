@@ -54,8 +54,24 @@ namespace UniSandbox
                 foreach (ConfiguredEditor editor in selected)
                 {
                     Console.WriteLine();
-                    if (editor.IsPrimary) succeeded &= SandboxBuilder.CreatePrimary(resolved, editor);
-                    else Console.WriteLine($"{editor.Line}: skipped; only the primary sandbox can be created so far");
+                    if (SandboxBuilder.Create(resolved, editor)) continue;
+
+                    succeeded = false;
+                    if (editor.IsPrimary && selected.Count > 1)
+                    {
+                        Console.Error.WriteLine(
+                            $"{editor.Line}: stopping, because the other sandboxes' snapshots need the primary's " +
+                            ".meta files.");
+                        break;
+                    }
+                }
+
+                if (Directory.Exists(resolved.SandboxRoot) && Git.IsIgnored(resolved.SandboxRoot) == false)
+                {
+                    Console.Error.WriteLine();
+                    Console.Error.WriteLine(
+                        $"Warning: git doesn't ignore {Path.GetRelativePath(resolved.Folder, resolved.SandboxRoot)}. " +
+                        "Add it to your .gitignore, so the sandboxes are never committed.");
                 }
 
                 return succeeded ? 0 : 1;

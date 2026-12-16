@@ -20,12 +20,23 @@ namespace UniSandbox
                 manifest["dependencies"] = existing;
             }
 
-            foreach ((string name, string version) in dependencies) existing[name] = version;
+            List<(string Name, string Version)> entries = dependencies.ToList();
+            List<string> staleNames = existing
+                .Where(entry => IsLocal(entry.Value) && !entries.Exists(dependency => dependency.Name == entry.Key))
+                .Select(entry => entry.Key)
+                .ToList();
+            foreach (string name in staleNames) existing.Remove(name);
+            foreach ((string name, string version) in entries) existing[name] = version;
 
             using FileStream stream = File.Create(manifestPath);
             using (Utf8JsonWriter writer = new(stream, new JsonWriterOptions { Indented = true }))
                 manifest.WriteTo(writer);
             stream.WriteByte((byte)'\n');
+
+            static bool IsLocal(JsonNode? version) =>
+                version is JsonValue value
+                && value.TryGetValue(out string? text)
+                && text.StartsWith("file:", StringComparison.Ordinal);
         }
     }
 }

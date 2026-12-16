@@ -4,7 +4,7 @@ namespace UniSandbox
 {
     internal static class SandboxBuilder
     {
-        public static bool CreatePrimary(ResolvedConfig config, ConfiguredEditor editor)
+        public static bool Create(ResolvedConfig config, ConfiguredEditor editor)
         {
             EditorInstall install = editor.Install
                 ?? throw new InvalidOperationException($"No editor is installed for {editor.Line}.");
@@ -35,7 +35,19 @@ namespace UniSandbox
             {
                 string name = package.Name
                     ?? throw new InvalidOperationException($"The package in {package.Folder} has no name.");
-                dependencies.Add((name, SandboxManifest.GetLiveReference(sandbox, package.Folder)));
+                if (editor.IsPrimary)
+                {
+                    dependencies.Add((name, SandboxManifest.GetLiveReference(sandbox, package.Folder)));
+                    continue;
+                }
+
+                List<string> files = PackageSnapshot.FindFiles(package.Folder, config.SandboxRoot);
+                WriteAssetsWithoutMeta(editor.Line, name, PackageSnapshot.FindAssetsWithoutMeta(files), config);
+                bool updated = PackageSnapshot.Write(package.Folder, files, PackageSnapshot.GetPath(sandbox, name));
+                Console.WriteLine(updated
+                    ? $"{editor.Line}: packed {name} ({files.Count} files)"
+                    : $"{editor.Line}: {name} is unchanged since its last snapshot");
+                dependencies.Add((name, PackageSnapshot.GetReference(name)));
             }
 
             foreach (string idePackage in new[] { "com.unity.ide.visualstudio", "com.unity.ide.rider" })
@@ -54,6 +66,21 @@ namespace UniSandbox
 
             Console.WriteLine($"{editor.Line}: ready, in {stopwatch.Elapsed.TotalSeconds:F0} seconds");
             return true;
+
+            static void WriteAssetsWithoutMeta(
+                UnityVersionLine line, string packageName, List<string> assets, ResolvedConfig config)
+            {
+                const int MaxListed = 10;
+                if (assets.Count == 0) return;
+
+                UnityVersionLine primaryLine = config.Editors.Find(candidate => candidate.IsPrimary)!.Line;
+                Console.Error.WriteLine(
+                    $"{line}: warning: this editor will ignore these files and folders in {packageName}, because " +
+                    "they have no .meta file. Let the primary editor import them first: focus it if it's open, or " +
+                    $"run create {primaryLine}.");
+                foreach (string asset in assets.Take(MaxListed)) Console.Error.WriteLine($"    {asset}");
+                if (assets.Count > MaxListed) Console.Error.WriteLine($"    and {assets.Count - MaxListed} more");
+            }
         }
 
         private static bool RunEditor(UnityVersionLine line, EditorInstall install, string logPath, params string[] arguments)

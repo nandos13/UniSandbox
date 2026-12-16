@@ -164,6 +164,42 @@ namespace UniSandbox.Tests
             Assert.That(config.Problems[0], Does.Contain("com.example.package"));
         }
 
+        [TestCase("Sandboxes")]
+        [TestCase("Build/Sandboxes/")]
+        public void Resolve_GivesTheSandboxRoot(string sandboxDir)
+        {
+            ResolvedConfig config = Resolve(new[] { "6000.0" }, sandboxDir: sandboxDir);
+
+            Assert.That(config.SandboxRoot, Is.EqualTo(Path.Combine(m_root, Path.TrimEndingDirectorySeparator(sandboxDir))));
+        }
+
+        [TestCase(".", "Sandboxes")]
+        [TestCase(".", "Build/Sandboxes")]
+        [TestCase("Package", "Package/Sandboxes")]
+        public void Resolve_ReportsAPackageFolderThatContainsTheSandboxFolder(string packageFolder, string sandboxDir)
+        {
+            CreatePackage(packageFolder, """{ "name": "com.example.package" }""");
+
+            ResolvedConfig config = Resolve(new[] { "6000.0" }, new[] { packageFolder }, sandboxDir);
+
+            Assert.That(config.Problems, Has.Count.EqualTo(1));
+            Assert.That(config.Problems[0], Does.Contain($"\"{sandboxDir}\""));
+        }
+
+        [TestCase(".", "Sandboxes~")]
+        [TestCase(".", ".sandboxes")]
+        [TestCase(".", "Build~/Sandboxes")]
+        [TestCase("Package", "PackageSandboxes")]
+        [TestCase("Package", "../Sandboxes")]
+        public void Resolve_AllowsASandboxFolderTheEditorWontImport(string packageFolder, string sandboxDir)
+        {
+            CreatePackage(packageFolder, """{ "name": "com.example.package" }""");
+
+            ResolvedConfig config = Resolve(new[] { "6000.0" }, new[] { packageFolder }, sandboxDir);
+
+            Assert.That(config.Problems, Is.Empty);
+        }
+
         private ResolvedConfig Resolve(
             IReadOnlyList<string> editors, IReadOnlyList<string>? packages = null, string? sandboxDir = null)
         {

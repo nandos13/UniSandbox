@@ -3,7 +3,11 @@ using System.Text.Json;
 namespace UniSandbox
 {
     internal sealed record ResolvedConfig(
-        string Folder, List<ConfiguredEditor> Editors, List<ConfiguredPackage> Packages, List<string> Problems)
+        string Folder,
+        string SandboxRoot,
+        List<ConfiguredEditor> Editors,
+        List<ConfiguredPackage> Packages,
+        List<string> Problems)
     {
         public static ResolvedConfig Resolve(ConfigFile file, string folder, IReadOnlyList<EditorInstall> installs)
         {
@@ -46,7 +50,7 @@ namespace UniSandbox
 
             lines.Sort((a, b) => a.Line.CompareTo(b.Line));
 
-            string sandboxRoot = Path.Combine(folder, sandboxDir);
+            string sandboxRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(folder, sandboxDir)));
 
             List<ConfiguredEditor> editors = new();
             foreach ((UnityVersionLine line, EditorInstall? install) in lines)
@@ -68,10 +72,27 @@ namespace UniSandbox
                 string? name = ReadPackageName(entry, packageFolder, problems);
                 if (name is not null && packages.Exists(other => other.Name == name))
                     problems.Add($"More than one package is named {name}.");
+                if (!string.IsNullOrWhiteSpace(sandboxDir) && ImportsFolder(packageFolder, sandboxRoot))
+                    problems.Add(
+                        $"Package folder \"{entry}\" contains the sandbox folder \"{sandboxDir}\", so the editor would " +
+                        "import the sandboxes as part of the package. Move the sandbox folder out of the package, or " +
+                        "end its name with ~, such as \"Sandboxes~\", so the editor ignores it.");
                 packages.Add(new(packageFolder, name));
             }
 
-            return new(folder, editors, packages, problems);
+            return new(folder, sandboxRoot, editors, packages, problems);
+
+            static bool ImportsFolder(string packageFolder, string folder)
+            {
+                string relative = Path.GetRelativePath(packageFolder, folder);
+                if (relative == ".") return true;
+                bool outside = Path.IsPathRooted(relative)
+                    || relative == ".."
+                    || relative.StartsWith(".." + Path.DirectorySeparatorChar);
+                if (outside) return false;
+
+                return !relative.Split(Path.DirectorySeparatorChar).Any(UnityAssetNames.IsIgnoredFolder);
+            }
 
             static string? ReadPackageName(string entry, string packageFolder, List<string> problems)
             {

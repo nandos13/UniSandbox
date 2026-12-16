@@ -52,6 +52,28 @@ namespace UniSandbox.Tests
         }
 
         [Test]
+        public void SetDependencies_RemovesOtherFileEntries()
+        {
+            string path = WriteManifest("""
+                {
+                  "dependencies": {
+                    "com.unity.modules.ai": "1.0.0",
+                    "com.example.removed": "file:../../../Removed",
+                    "com.example.package": "file:../../../UnityPackage"
+                  }
+                }
+                """);
+
+            SandboxManifest.SetDependencies(path, new[]
+            {
+                ("com.example.package", "file:../Snapshots/com.example.package.tgz"),
+            });
+
+            Assert.That(JsonNode.Parse(File.ReadAllText(path))!["dependencies"]!.ToJsonString(), Is.EqualTo(
+                """{"com.unity.modules.ai":"1.0.0","com.example.package":"file:../Snapshots/com.example.package.tgz"}"""));
+        }
+
+        [Test]
         public void SetDependencies_AddsAMissingDependenciesObject()
         {
             string path = WriteManifest("{}");
