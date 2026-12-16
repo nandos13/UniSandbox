@@ -7,5 +7,6 @@ RootCommand rootCommand = new(
 rootCommand.Options.Add(configOption);
 rootCommand.Subcommands.Add(ListCommand.Create(configOption));
 rootCommand.Subcommands.Add(CreateCommand.Create(configOption));
+rootCommand.Subcommands.Add(OpenCommand.Create(configOption));
 
 return rootCommand.Parse(args).Invoke();

@@ -28,32 +28,28 @@ namespace UniSandbox
                     return 1;
                 }
 
-                string? configPath = CommandHelpers.FindConfigPath(configFile);
-                if (configPath is null)
-                {
-                    Console.Error.WriteLine(
-                        $"No {ConfigFile.FileName} found in {Environment.CurrentDirectory} or its parent folders.");
-                    return 1;
-                }
-
-                if (!CommandHelpers.TryLoadConfig(configPath, out ConfigFile? config)) return 1;
-                if (!CommandHelpers.TryFindInstalls(out List<EditorInstall> installs)) return 1;
-
-                ResolvedConfig resolved = ResolvedConfig.Resolve(config, Path.GetDirectoryName(configPath)!, installs);
-                Console.WriteLine($"Config: {configPath}");
-                if (resolved.Problems.Count > 0)
-                {
-                    Console.Error.WriteLine();
-                    CommandHelpers.WriteProblems(resolved.Problems);
-                    return 1;
-                }
-
+                if (!CommandHelpers.TryResolveConfig(configFile, out ResolvedConfig? resolved)) return 1;
                 if (!TrySelectEditors(resolved.Editors, lines, out List<ConfiguredEditor> selected)) return 1;
 
                 bool succeeded = true;
                 foreach (ConfiguredEditor editor in selected)
                 {
                     Console.WriteLine();
+                    if (SandboxLock.IsOpen(editor.SandboxFolder))
+                    {
+                        Console.WriteLine($"{editor.Line}: skipped, because its sandbox is open in an editor");
+                        continue;
+                    }
+
+                    if (editor.IsPrimary
+                        && CommandHelpers.FindOtherOpenLiveSandbox(resolved, editor) is ConfiguredEditor other)
+                    {
+                        Console.WriteLine(
+                            $"{editor.Line}: skipped, because {other.Line}'s sandbox is open with the live " +
+                            "package folders");
+                        continue;
+                    }
+
                     if (SandboxBuilder.Create(resolved, editor)) continue;
 
                     succeeded = false;
@@ -89,16 +85,8 @@ namespace UniSandbox
                     bool allFound = true;
                     foreach (string text in lines)
                     {
-                        ConfiguredEditor? editor = UnityVersionLine.TryParse(text, out UnityVersionLine line)
-                            ? editors.Find(candidate => candidate.Line == line)
-                            : null;
-                        if (editor is null)
-                        {
-                            Console.Error.WriteLine(
-                                $"\"{text}\" isn't a configured version line. Configured: " +
-                                string.Join(", ", editors.Select(candidate => candidate.Line)));
-                            allFound = false;
-                        }
+                        ConfiguredEditor? editor = CommandHelpers.FindEditor(editors, text);
+                        if (editor is null) allFound = false;
                         else if (!selected.Contains(editor)) selected.Add(editor);
                     }
 

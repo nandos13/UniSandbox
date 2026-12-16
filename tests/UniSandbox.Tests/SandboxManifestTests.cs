@@ -26,6 +26,23 @@ namespace UniSandbox.Tests
             Assert.That(SandboxManifest.GetLiveReference(sandbox, package), Is.EqualTo(expected));
         }
 
+        [TestCase("""{ "dependencies": { "com.example.package": "file:../../../UnityPackage" } }""", true)]
+        [TestCase("""{ "dependencies": { "com.example.package": "file:../Snapshots/com.example.package.tgz" } }""", false)]
+        [TestCase("""{ "dependencies": { "com.unity.modules.ai": "1.0.0" } }""", false)]
+        [TestCase("{}", false)]
+        [TestCase("[]", false)]
+        [TestCase("{", false)]
+        public void UsesLiveFolders_IsTrueForAFileEntryThatIsNotATarball(string json, bool expected)
+        {
+            Assert.That(SandboxManifest.UsesLiveFolders(WriteManifest(json)), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void UsesLiveFolders_IsFalseWithoutAManifest()
+        {
+            Assert.That(SandboxManifest.UsesLiveFolders(Path.Combine(m_root, "manifest.json")), Is.False);
+        }
+
         [Test]
         public void SetDependencies_AddsAndReplacesEntriesAndKeepsTheRest()
         {

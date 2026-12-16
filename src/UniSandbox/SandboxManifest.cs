@@ -10,6 +10,24 @@ namespace UniSandbox
         public static string GetLiveReference(string sandboxFolder, string packageFolder) =>
             "file:" + Path.GetRelativePath(Path.Combine(sandboxFolder, "Packages"), packageFolder).Replace('\\', '/');
 
+        public static bool UsesLiveFolders(string manifestPath)
+        {
+            if (!File.Exists(manifestPath)) return false;
+
+            try
+            {
+                JsonObject? manifest = JsonNode.Parse(File.ReadAllText(manifestPath)) as JsonObject;
+                if (manifest?["dependencies"] is not JsonObject dependencies) return false;
+
+                return dependencies.Any(entry =>
+                    IsLocal(entry.Value) && !entry.Value!.GetValue<string>().EndsWith(".tgz", StringComparison.Ordinal));
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
         public static void SetDependencies(string manifestPath, IEnumerable<(string Name, string Version)> dependencies)
         {
             JsonObject manifest = JsonNode.Parse(File.ReadAllText(manifestPath)) as JsonObject
@@ -32,11 +50,11 @@ namespace UniSandbox
             using (Utf8JsonWriter writer = new(stream, new JsonWriterOptions { Indented = true }))
                 manifest.WriteTo(writer);
             stream.WriteByte((byte)'\n');
-
-            static bool IsLocal(JsonNode? version) =>
-                version is JsonValue value
-                && value.TryGetValue(out string? text)
-                && text.StartsWith("file:", StringComparison.Ordinal);
         }
+
+        private static bool IsLocal(JsonNode? version) =>
+            version is JsonValue value
+            && value.TryGetValue(out string? text)
+            && text.StartsWith("file:", StringComparison.Ordinal);
     }
 }

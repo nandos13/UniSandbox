@@ -4,14 +4,27 @@ namespace UniSandbox
 {
     internal static class SandboxBuilder
     {
+        public static string GetLogPath(string sandboxFolder, string fileName) =>
+            Path.Combine(sandboxFolder, "Logs", fileName);
+
         public static bool Create(ResolvedConfig config, ConfiguredEditor editor)
         {
-            EditorInstall install = editor.Install
-                ?? throw new InvalidOperationException($"No editor is installed for {editor.Line}.");
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            if (!Prepare(config, editor, live: editor.IsPrimary)) return false;
+
+            Console.WriteLine($"{editor.Line}: importing packages");
+            string sandbox = editor.SandboxFolder;
+            if (!RunEditor(editor, GetLogPath(sandbox, "unisandbox-import.log"), "-projectPath", sandbox)) return false;
+
+            Console.WriteLine($"{editor.Line}: ready, in {stopwatch.Elapsed.TotalSeconds:F0} seconds");
+            return true;
+        }
+
+        public static bool Prepare(ResolvedConfig config, ConfiguredEditor editor, bool live)
+        {
+            EditorInstall install = GetInstall(editor);
             string sandbox = editor.SandboxFolder;
             string displayFolder = Path.GetRelativePath(config.Folder, sandbox);
-            string logsFolder = Path.Combine(sandbox, "Logs");
-            Stopwatch stopwatch = Stopwatch.StartNew();
 
             if (File.Exists(Path.Combine(sandbox, "ProjectSettings", "ProjectVersion.txt")))
                 Console.WriteLine($"{editor.Line}: {displayFolder} exists; refreshing it with {install.Version}");
@@ -25,8 +38,7 @@ namespace UniSandbox
                 }
 
                 Console.WriteLine($"{editor.Line}: creating {displayFolder} with {install.Version}");
-                Directory.CreateDirectory(logsFolder);
-                if (!RunEditor(editor.Line, install, Path.Combine(logsFolder, "unisandbox-create.log"), "-createProject", sandbox))
+                if (!RunEditor(editor, GetLogPath(sandbox, "unisandbox-create.log"), "-createProject", sandbox))
                     return false;
             }
 
@@ -35,7 +47,7 @@ namespace UniSandbox
             {
                 string name = package.Name
                     ?? throw new InvalidOperationException($"The package in {package.Folder} has no name.");
-                if (editor.IsPrimary)
+                if (live)
                 {
                     dependencies.Add((name, SandboxManifest.GetLiveReference(sandbox, package.Folder)));
                     continue;
@@ -58,13 +70,6 @@ namespace UniSandbox
             }
 
             SandboxManifest.SetDependencies(SandboxManifest.GetPath(sandbox), dependencies);
-
-            Console.WriteLine($"{editor.Line}: importing packages");
-            Directory.CreateDirectory(logsFolder);
-            if (!RunEditor(editor.Line, install, Path.Combine(logsFolder, "unisandbox-import.log"), "-projectPath", sandbox))
-                return false;
-
-            Console.WriteLine($"{editor.Line}: ready, in {stopwatch.Elapsed.TotalSeconds:F0} seconds");
             return true;
 
             static void WriteAssetsWithoutMeta(
@@ -83,12 +88,16 @@ namespace UniSandbox
             }
         }
 
-        private static bool RunEditor(UnityVersionLine line, EditorInstall install, string logPath, params string[] arguments)
+        public static EditorInstall GetInstall(ConfiguredEditor editor) =>
+            editor.Install ?? throw new InvalidOperationException($"No editor is installed for {editor.Line}.");
+
+        private static bool RunEditor(ConfiguredEditor editor, string logPath, params string[] arguments)
         {
-            int exitCode = EditorProcess.RunBatchMode(install, logPath, arguments);
+            Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+            int exitCode = EditorProcess.RunBatchMode(GetInstall(editor), logPath, arguments);
             if (exitCode == 0) return true;
 
-            Console.Error.WriteLine($"{line}: the editor exited with code {exitCode}. Its log: {logPath}");
+            Console.Error.WriteLine($"{editor.Line}: the editor exited with code {exitCode}. Its log: {logPath}");
             foreach (string error in EditorLog.FindPackageErrors(logPath)) Console.Error.WriteLine($"    {error}");
             return false;
         }
