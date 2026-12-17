@@ -1,3 +1,5 @@
+[![AI-DECLARATION: copilot](https://img.shields.io/badge/䷼%20AI--DECLARATION-copilot-fee2e2?labelColor=fee2e2)](https://ai-declaration.md)
+
 # UniSandbox
 
 UniSandbox is a .NET command-line tool for authors of Unity packages. It checks that the packages you're developing compile in every Unity editor version you support, without a hand-maintained project for each version.
@@ -81,6 +83,11 @@ Each sandbox includes the IDE integration packages bundled with its Unity editor
 - The .NET 10 SDK, or later.
 - Linux. Windows and macOS support is planned.
 - Unity editors installed through Unity Hub. UniSandbox has been tested with Unity editor versions 6000.0 and 6000.5.
+
+## AI Declaration
+
+This repository follows the [AI-DECLARATION.md](https://ai-declaration.md) convention. See [AI-DECLARATION.md](AI-DECLARATION.md) for the models used and how AI was involved.
+
 
 ## License
 
