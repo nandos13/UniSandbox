@@ -18,45 +18,46 @@ namespace UniSandbox
             if (file.Editors.Count == 0) problems.Add("\"editors\" is empty.");
             if (file.Packages.Count == 0) problems.Add("\"packages\" is empty.");
 
-            List<(UnityVersionLine Line, EditorInstall? Install)> lines = new();
+            List<(UnityMajorMinor MajorMinor, EditorInstall? Install)> entries = new();
             foreach (string entry in file.Editors)
             {
-                UnityVersionLine line;
+                UnityMajorMinor majorMinor;
                 EditorInstall? install;
                 if (UnityVersion.TryParse(entry, out UnityVersion version))
                 {
-                    line = version.Line;
+                    majorMinor = version.MajorMinor;
                     install = installs.FirstOrDefault(candidate => candidate.Version == version);
                     if (install is null) problems.Add($"Editor {version} is not installed.");
                 }
-                else if (UnityVersionLine.TryParse(entry, out line))
+                else if (UnityMajorMinor.TryParse(entry, out majorMinor))
                 {
                     install = installs
-                        .Where(candidate => candidate.Version.Line == line)
+                        .Where(candidate => candidate.Version.MajorMinor == majorMinor)
                         .MaxBy(candidate => candidate.Version);
-                    if (install is null) problems.Add($"No {line} editor is installed.");
+                    if (install is null) problems.Add($"No {majorMinor} editor is installed.");
                 }
                 else
                 {
                     problems.Add(
-                        $"\"{entry}\" in \"editors\" is neither a version line, such as 6000.0, " +
-                        "nor a version, such as 6000.0.85f2.");
+                        $"\"{entry}\" in \"editors\" is neither a major.minor version, such as 6000.0, " +
+                        "nor an exact version, such as 6000.0.85f2.");
                     continue;
                 }
 
-                if (lines.Exists(other => other.Line == line)) problems.Add($"\"editors\" lists {line} more than once.");
-                lines.Add((line, install));
+                if (entries.Exists(other => other.MajorMinor == majorMinor))
+                    problems.Add($"\"editors\" lists {majorMinor} more than once.");
+                entries.Add((majorMinor, install));
             }
 
-            lines.Sort((a, b) => a.Line.CompareTo(b.Line));
+            entries.Sort((a, b) => a.MajorMinor.CompareTo(b.MajorMinor));
 
             string sandboxRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(folder, sandboxDir)));
 
             List<ConfiguredEditor> editors = new();
-            foreach ((UnityVersionLine line, EditorInstall? install) in lines)
+            foreach ((UnityMajorMinor majorMinor, EditorInstall? install) in entries)
             {
-                string sandboxFolder = Path.GetFullPath(Path.Combine(sandboxRoot, line.ToString()));
-                editors.Add(new(line, install, sandboxFolder, IsPrimary: editors.Count == 0));
+                string sandboxFolder = Path.GetFullPath(Path.Combine(sandboxRoot, majorMinor.ToString()));
+                editors.Add(new(majorMinor, install, sandboxFolder, IsPrimary: editors.Count == 0));
             }
 
             List<ConfiguredPackage> packages = new();

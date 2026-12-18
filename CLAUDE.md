@@ -23,8 +23,9 @@ editor. It is a .NET command-line tool, and runs outside Unity.
 | `Directory.Build.props` | Settings shared by every project: `Nullable`, `EnforceCodeStyleInBuild` and `EnableNETAnalyzers`. |
 | `src/UniSandbox/` | The tool: a console app packed as a .NET tool, with the command name `unisandbox`. It targets `net10.0` with `RollForward=Major`, so it also runs on later .NET versions without a rebuild. |
 | `tests/UniSandbox.Tests/` | NUnit tests. They reach the tool's `internal` types through `InternalsVisibleTo`. |
-| `README.md` | The user documentation and the GitHub landing page. See [Public docs](#public-docs-and-unity-trademarks). |
+| `README.md` | The user documentation, the GitHub landing page, and the package's page on nuget.org. See [Public docs](#public-docs-and-unity-trademarks). |
 | `LICENSE.md` | The MIT licence. |
+| `THIRD-PARTY-NOTICES.md` | The licence of each third-party library that ships in the tool package: System.CommandLine. Update it when one is added, removed or relicensed. |
 | `AI-DECLARATION.md` | How AI was used to build the tool, in the [AI-DECLARATION.md](https://ai-declaration.md) format. Update it when that changes. Its `level` is also on the badge at the top of `README.md`. |
 
 ### Code
@@ -33,7 +34,7 @@ editor. It is a .NET command-line tool, and runs outside Unity.
 | --- | --- |
 | `Program.cs` | The root command: creates the shared `--config` option and adds each command. |
 | `ListCommand.cs`, `CreateCommand.cs`, `OpenCommand.cs`, `CheckCommand.cs` | One command each. |
-| `CommandHelpers.cs` | What several commands share: loading the config, finding installs, selecting editors by major.minor version, deciding whether a sandbox can be refreshed now, and the git warning. |
+| `CommandHelpers.cs` | What several commands share: loading the config, finding installs, selecting editors by major.minor version, deciding whether a sandbox can be refreshed now, the git warning, and showing a path relative to the current folder. |
 | `SandboxBuilder.cs` | Prepares a sandbox (creates it if needed, sets its manifest, packs its snapshots) and runs its headless import, returning a `SandboxResult`. |
 | `SandboxManifest.cs` | Edits a sandbox's `Packages/manifest.json` through `JsonNode`, keeping every entry the tool doesn't own. |
 | `PackageSnapshot.cs` | Packs a package's snapshot, lists its assets without a `.meta`, and maps a path in the package cache back to the package's own folder. |
@@ -44,8 +45,8 @@ editor. It is a .NET command-line tool, and runs outside Unity.
 | `EditorInstall.cs` | An install's paths. Discovery fills in every one, so this is where each OS's folder layout lives. |
 | `EditorCompiler.cs` | An editor's bundled compiler and .NET runtime, with their versions. |
 | `BundledPackages.cs` | The package versions an editor bundles. |
-| `UnityVersion.cs`, `UnityVersionLine.cs`, `UnityReleaseType.cs` | Exact versions such as `6000.0.85f2`, and major.minor versions such as `6000.0`. Only the release types `a`, `b`, `f` and `p` parse, so a China build's `c1` suffix doesn't. |
-| `ConfigFile.cs` | `unisandbox.json` as written. |
+| `UnityVersion.cs`, `UnityMajorMinor.cs`, `UnityReleaseType.cs` | Exact versions such as `6000.0.85f2`, and major.minor versions such as `6000.0`. Only the release types `a`, `b`, `f` and `p` parse, so a China build's `c1` suffix doesn't. |
+| `ConfigFile.cs` | `unisandbox.json` as written. `Load` rewrites System.Text.Json's errors in the config's own terms, such as `Unknown key "editor".`, keeping their location. |
 | `ResolvedConfig.cs` | The config resolved against the installed editors (`ConfiguredEditor`, `ConfiguredPackage`), with every problem in a list rather than thrown. |
 | `UnityAssetNames.cs` | The file and folder names the editor ignores on import. |
 | `Git.cs` | Whether git ignores a folder: `null` outside a repo, or without git. |
@@ -76,10 +77,13 @@ V=0.1.0-local.$(date +%s)
 dotnet pack src/UniSandbox -p:Version=$V -o "$SCRATCH/nupkg"
 cd "$SCRATCH/consumer"
 dotnet new tool-manifest
-dotnet tool install UniSandbox --add-source "$SCRATCH/nupkg" --version $V
+dotnet tool install JakePerry.UniSandbox --add-source "$SCRATCH/nupkg" --version $V
 dotnet unisandbox list
-rm -rf ~/.nuget/packages/unisandbox
+rm -rf ~/.nuget/packages/jakeperry.unisandbox
 ```
+
+`unzip -l` on the `.nupkg` should show `README.md` and `THIRD-PARTY-NOTICES.md` at its root, and the
+tool under `tools/net10.0/any/`.
 
 ### Discovery and the config
 
@@ -142,9 +146,28 @@ Give a package a `Tests/` asmdef with the `UNITY_INCLUDE_TESTS` define constrain
 - a new file without a `.meta`, with `check <newer version>` alone: that editor fails;
 - a sandbox that's open: hold the lock with `flock` on its `Temp/UnityLockfile`, rather than opening
   an editor;
-- a source generator that always throws: the primary shows the CS8785 warning and still passes.
-  Build it against a `Microsoft.CodeAnalysis.CSharp` no newer than the oldest editor's Roslyn, and
-  give its DLL a `.meta` with the `RoslynAnalyzer` label and every platform turned off.
+- a source generator that always throws: the primary shows the CS8785 warning, and `Results:` says
+  `passed, with warnings; see above`, with exit code 0. Build it against a
+  `Microsoft.CodeAnalysis.CSharp` no newer than the oldest editor's Roslyn, and give its DLL a
+  `.meta` with the `RoslynAnalyzer` label and every platform turned off.
+
+Run some of these from a subfolder, such as a package's `Runtime/`: each error's path should be
+relative to it.
+
+### Releasing
+
+A release is the tool package on nuget.org, published by a maintainer with their own API key.
+
+1. Set `<Version>` in `src/UniSandbox/UniSandbox.csproj`.
+2. Run the checks above, including the tool package's.
+3. Pack it from a clean tree at the release's commit, which the package records:
+   `dotnet pack src/UniSandbox -c Release -o <folder>`.
+4. Push it: `dotnet nuget push <folder>/JakePerry.UniSandbox.<version>.nupkg --api-key <key>
+   --source https://api.nuget.org/v3/index.json`.
+5. Tag the release's commit `v<version>`, and push the tag.
+
+The package page on nuget.org shows the packed `README.md`, which is why its links to files in the
+repo are absolute GitHub URLs. A relative link would be broken there.
 
 ---
 
@@ -247,9 +270,10 @@ supported editor's format is ever committed.**
 It passes or fails an editor only on what gives the same answer on every run: the exit code, the
 log's compile errors (of any ID, so an analyzer's own errors count), and the tool's own scan for
 missing `.meta` files in a snapshot. Generator and analyzer failures (CS8784, CS8785, CS8032 and
-AD0001) are shown but don't fail it, because the log shows one only in the primary, and only on a
-run that recompiles; see [Compiling](#compiling). The reliable check is a consumer's test-harness
-package that uses what its generator produces: a broken generator then shows up as a compile error.
+AD0001) are shown, and the editor's result says `passed, with warnings`, but they don't fail it,
+because the log shows one only in the primary, and only on a run that recompiles; see
+[Compiling](#compiling). The reliable check is a consumer's test-harness package that uses what its
+generator produces: a broken generator then shows up as a compile error.
 
 ### The config
 
@@ -571,7 +595,10 @@ The tool's public surface is its help text, its output and its exit codes. The t
 - **A message gives its reason after ", because",** as in `skipped, because its sandbox is open in
   an editor`, and says what to do when there's a fix: `Delete it, then try again.` A failure ends
   with `Its log: <path>`.
-- **A path in the repo is shown relative to the config's folder.** A log's path is shown in full.
+- **A path is shown relative to the current folder,** so that a terminal can open it, with any
+  location after it as `(line,column)`, counted from 1: `Runtime/Greeting.cs(5,48): error CS1002`.
+  Two exceptions: a log's path is shown in full, and `list`'s tables show paths relative to the
+  config's folder, as the config gives them.
 - **The exit code is 0 for success and 1 for any failure.** There are no others.
 - **Help descriptions are full sentences.** An argument's description gives an example, such as
   `6000.5`, and says what happens without it.

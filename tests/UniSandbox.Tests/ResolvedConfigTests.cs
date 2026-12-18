@@ -17,12 +17,12 @@ namespace UniSandbox.Tests
         }
 
         [Test]
-        public void Resolve_TakesTheNewestInstallOfALine()
+        public void Resolve_TakesTheNewestInstallOfAMajorMinorVersion()
         {
             ResolvedConfig config = Resolve(new[] { "6000.0" });
 
             Assert.That(config.Problems, Is.Empty);
-            Assert.That(config.Editors.Select(editor => editor.Line), Is.EqualTo(new[] { new UnityVersionLine(6000, 0) }));
+            Assert.That(config.Editors.Select(editor => editor.MajorMinor), Is.EqualTo(new[] { new UnityMajorMinor(6000, 0) }));
             Assert.That(config.Editors.Select(editor => editor.Install?.Version.ToString()), Is.EqualTo(new[] { "6000.0.85f2" }));
         }
 
@@ -32,7 +32,7 @@ namespace UniSandbox.Tests
             ResolvedConfig config = Resolve(new[] { "6000.0.80f1" });
 
             Assert.That(config.Problems, Is.Empty);
-            Assert.That(config.Editors.Select(editor => editor.Line), Is.EqualTo(new[] { new UnityVersionLine(6000, 0) }));
+            Assert.That(config.Editors.Select(editor => editor.MajorMinor), Is.EqualTo(new[] { new UnityMajorMinor(6000, 0) }));
             Assert.That(config.Editors.Select(editor => editor.Install?.Version.ToString()), Is.EqualTo(new[] { "6000.0.80f1" }));
         }
 
@@ -42,12 +42,12 @@ namespace UniSandbox.Tests
             ResolvedConfig config = Resolve(new[] { "6000.5", "2023.2.22f1", "6000.0" });
 
             Assert.That(config.Problems, Is.Empty);
-            Assert.That(config.Editors.Select(editor => editor.Line.ToString()), Is.EqualTo(new[] { "2023.2", "6000.0", "6000.5" }));
+            Assert.That(config.Editors.Select(editor => editor.MajorMinor.ToString()), Is.EqualTo(new[] { "2023.2", "6000.0", "6000.5" }));
             Assert.That(config.Editors.Select(editor => editor.IsPrimary), Is.EqualTo(new[] { true, false, false }));
         }
 
         [Test]
-        public void Resolve_NamesEachSandboxByItsLine()
+        public void Resolve_NamesEachSandboxByItsMajorMinorVersion()
         {
             ResolvedConfig config = Resolve(new[] { "6000.0.85f2" }, sandboxDir: "Build/Sandboxes");
 
@@ -83,7 +83,7 @@ namespace UniSandbox.Tests
         [TestCase("6000")]
         [TestCase("6000.0.85")]
         [TestCase("latest")]
-        public void Resolve_ReportsAnEntryThatIsNeitherALineNorAVersion(string entry)
+        public void Resolve_ReportsAnEntryThatIsNeitherKindOfVersion(string entry)
         {
             ResolvedConfig config = Resolve(new[] { entry });
 
@@ -93,7 +93,7 @@ namespace UniSandbox.Tests
         }
 
         [Test]
-        public void Resolve_ReportsALineListedTwice()
+        public void Resolve_ReportsAMajorMinorVersionListedTwice()
         {
             ResolvedConfig config = Resolve(new[] { "6000.0", "6000.0.80f1" });
 

@@ -32,7 +32,10 @@ namespace UniSandbox
             }
             catch (JsonException exception)
             {
-                Console.Error.WriteLine($"{path}: {exception.Message}");
+                string location = exception.LineNumber is long line
+                    ? $"({line + 1},{(exception.BytePositionInLine ?? 0) + 1})"
+                    : "";
+                Console.Error.WriteLine($"{GetDisplayPath(path)}{location}: {exception.Message}");
                 config = null;
                 return false;
             }
@@ -80,32 +83,32 @@ namespace UniSandbox
 
         public static ConfiguredEditor? FindEditor(List<ConfiguredEditor> editors, string text)
         {
-            ConfiguredEditor? editor = UnityVersionLine.TryParse(text, out UnityVersionLine line)
-                ? editors.Find(candidate => candidate.Line == line)
+            ConfiguredEditor? editor = UnityMajorMinor.TryParse(text, out UnityMajorMinor majorMinor)
+                ? editors.Find(candidate => candidate.MajorMinor == majorMinor)
                 : null;
             if (editor is null)
             {
                 Console.Error.WriteLine(
-                    $"\"{text}\" isn't a configured version line. Configured: " +
-                    string.Join(", ", editors.Select(candidate => candidate.Line)));
+                    $"\"{text}\" isn't a configured major.minor version. Configured: " +
+                    string.Join(", ", editors.Select(candidate => candidate.MajorMinor)));
             }
 
             return editor;
         }
 
         public static bool TrySelectEditors(
-            List<ConfiguredEditor> editors, IReadOnlyCollection<string> lines, out List<ConfiguredEditor> selected)
+            List<ConfiguredEditor> editors, IReadOnlyCollection<string> versions, out List<ConfiguredEditor> selected)
         {
             HashSet<ConfiguredEditor> found = new();
             bool allFound = true;
-            foreach (string text in lines)
+            foreach (string text in versions)
             {
                 ConfiguredEditor? editor = FindEditor(editors, text);
                 if (editor is null) allFound = false;
                 else found.Add(editor);
             }
 
-            selected = lines.Count == 0 ? new(editors) : editors.FindAll(found.Contains);
+            selected = versions.Count == 0 ? new(editors) : editors.FindAll(found.Contains);
             return allFound;
         }
 
@@ -113,7 +116,7 @@ namespace UniSandbox
         {
             if (SandboxLock.IsOpen(editor.SandboxFolder)) return "its sandbox is open in an editor";
             if (editor.IsPrimary && FindOtherOpenLiveSandbox(config, editor) is ConfiguredEditor other)
-                return $"{other.Line}'s sandbox is open with the live package folders";
+                return $"{other.MajorMinor}'s sandbox is open with the live package folders";
             return null;
         }
 
@@ -123,9 +126,11 @@ namespace UniSandbox
 
             Console.Error.WriteLine();
             Console.Error.WriteLine(
-                $"Warning: git doesn't ignore {Path.GetRelativePath(config.Folder, config.SandboxRoot)}. Add it to " +
+                $"Warning: git doesn't ignore {GetDisplayPath(config.SandboxRoot)}. Add it to " +
                 "your .gitignore, so the sandboxes are never committed.");
         }
+
+        public static string GetDisplayPath(string path) => Path.GetRelativePath(Environment.CurrentDirectory, path);
 
         public static ConfiguredEditor? FindOtherOpenLiveSandbox(ResolvedConfig config, ConfiguredEditor editor)
         {

@@ -68,9 +68,9 @@ namespace UniSandbox.Tests
         }
 
         [Test]
-        public void Line_IsTheMajorAndMinorVersion()
+        public void MajorMinor_IsTheMajorAndMinorVersion()
         {
-            Assert.That(Parse("6000.0.85f2").Line, Is.EqualTo(new UnityVersionLine(6000, 0)));
+            Assert.That(Parse("6000.0.85f2").MajorMinor, Is.EqualTo(new UnityMajorMinor(6000, 0)));
         }
 
         private static UnityVersion Parse(string text)

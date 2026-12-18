@@ -10,10 +10,23 @@
   <PropertyGroup>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>unisandbox</ToolCommandName>
-    <PackageId>UniSandbox</PackageId>
+    <PackageId>JakePerry.UniSandbox</PackageId>
     <Version>0.1.0</Version>
+    <Authors>Jake Perry</Authors>
+    <Copyright>Copyright (c) 2026 Jake Perry</Copyright>
     <Description>Checks that Unity packages compile in every Unity editor version they support.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/nandos13/UniSandbox</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/nandos13/UniSandbox</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>unity;package;sandbox;compile;cli;dotnet-tool</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="System.CommandLine" Version="3.0.1" />

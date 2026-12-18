@@ -1,14 +1,14 @@
 namespace UniSandbox.Tests
 {
-    internal sealed class UnityVersionLineTests
+    internal sealed class UnityMajorMinorTests
     {
         [TestCase("6000.0", 6000, 0)]
         [TestCase("2023.2", 2023, 2)]
         [TestCase("6000.10", 6000, 10)]
         public void TryParse_ReadsEachPart(string text, int major, int minor)
         {
-            Assert.That(UnityVersionLine.TryParse(text, out UnityVersionLine line), Is.True);
-            Assert.That(line, Is.EqualTo(new UnityVersionLine(major, minor)));
+            Assert.That(UnityMajorMinor.TryParse(text, out UnityMajorMinor majorMinor), Is.True);
+            Assert.That(majorMinor, Is.EqualTo(new UnityMajorMinor(major, minor)));
         }
 
         [TestCase(null)]
@@ -25,7 +25,7 @@ namespace UniSandbox.Tests
         [TestCase("1234567890.0")]
         public void TryParse_RejectsAnythingElse(string? text)
         {
-            Assert.That(UnityVersionLine.TryParse(text, out _), Is.False);
+            Assert.That(UnityMajorMinor.TryParse(text, out _), Is.False);
         }
 
         [TestCase("6000.0")]
@@ -33,25 +33,25 @@ namespace UniSandbox.Tests
         [TestCase("6000.10")]
         public void ToString_MatchesParsedText(string text)
         {
-            Assert.That(UnityVersionLine.TryParse(text, out UnityVersionLine line), Is.True);
-            Assert.That(line.ToString(), Is.EqualTo(text));
+            Assert.That(UnityMajorMinor.TryParse(text, out UnityMajorMinor majorMinor), Is.True);
+            Assert.That(majorMinor.ToString(), Is.EqualTo(text));
         }
 
         [Test]
         public void CompareTo_OrdersNumerically()
         {
-            UnityVersionLine[] expected =
+            UnityMajorMinor[] expected =
             {
                 new(2023, 2),
                 new(6000, 0),
                 new(6000, 9),
                 new(6000, 10),
             };
-            List<UnityVersionLine> lines = expected.Reverse().ToList();
+            List<UnityMajorMinor> versions = expected.Reverse().ToList();
 
-            lines.Sort();
+            versions.Sort();
 
-            Assert.That(lines, Is.EqualTo(expected));
+            Assert.That(versions, Is.EqualTo(expected));
         }
     }
 }

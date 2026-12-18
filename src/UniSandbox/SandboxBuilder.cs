@@ -7,12 +7,19 @@ namespace UniSandbox
         public static string GetLogPath(string sandboxFolder, string fileName) =>
             Path.Combine(sandboxFolder, "Logs", fileName);
 
-        public static SandboxResult Create(ResolvedConfig config, ConfiguredEditor editor, out int assetsWithoutMeta)
+        public static SandboxResult Create(
+            ResolvedConfig config,
+            ConfiguredEditor editor,
+            string commandName,
+            out int assetsWithoutMeta,
+            out bool toolFailed)
         {
             Stopwatch stopwatch = Stopwatch.StartNew();
-            if (!Prepare(config, editor, live: editor.IsPrimary, out assetsWithoutMeta)) return SandboxResult.Failed;
+            toolFailed = false;
+            if (!Prepare(config, editor, live: editor.IsPrimary, commandName, out assetsWithoutMeta))
+                return SandboxResult.Failed;
 
-            Console.WriteLine($"{editor.Line}: importing packages");
+            Console.WriteLine($"{editor.MajorMinor}: importing packages");
             string sandbox = editor.SandboxFolder;
             string logPath = GetLogPath(sandbox, "unisandbox-import.log");
             int exitCode = RunEditor(editor, logPath, "-projectPath", sandbox);
@@ -22,7 +29,7 @@ namespace UniSandbox
             if (exitCode != 0 && EditorLog.HasCompileFailure(logPath))
             {
                 result = SandboxResult.CompileErrors;
-                Console.Error.WriteLine($"{editor.Line}: the code doesn't compile. Its log: {logPath}");
+                Console.Error.WriteLine($"{editor.MajorMinor}: the code doesn't compile. Its log: {logPath}");
                 WriteMessages(config, sandbox, messages.FindAll(message => message.IsError));
             }
             else if (exitCode != 0)
@@ -32,16 +39,17 @@ namespace UniSandbox
             }
 
             List<CompilerMessage> toolFailures = messages.FindAll(message => !message.IsError);
-            if (toolFailures.Count > 0)
+            toolFailed = toolFailures.Count > 0;
+            if (toolFailed)
             {
                 Console.Error.WriteLine(
-                    $"{editor.Line}: warning: a source generator or analyzer failed, so code it provides may be " +
+                    $"{editor.MajorMinor}: warning: a source generator or analyzer failed, so code it provides may be " +
                     "missing:");
                 WriteMessages(config, sandbox, toolFailures);
             }
 
             if (result == SandboxResult.Ready)
-                Console.WriteLine($"{editor.Line}: ready, in {stopwatch.Elapsed.TotalSeconds:F0} seconds");
+                Console.WriteLine($"{editor.MajorMinor}: ready, in {stopwatch.Elapsed.TotalSeconds:F0} seconds");
             return result;
 
             static void WriteMessages(ResolvedConfig config, string sandbox, List<CompilerMessage> messages)
@@ -51,8 +59,8 @@ namespace UniSandbox
                 {
                     string path = message.FilePath is null
                         ? ""
-                        : Path.GetRelativePath(
-                            config.Folder, PackageSnapshot.GetSourcePath(sandbox, config.Packages, message.FilePath));
+                        : CommandHelpers.GetDisplayPath(
+                            PackageSnapshot.GetSourcePath(sandbox, config.Packages, message.FilePath));
                     Console.Error.WriteLine($"    {path}{message.TextAfterPath}");
                 }
 
@@ -60,25 +68,26 @@ namespace UniSandbox
             }
         }
 
-        public static bool Prepare(ResolvedConfig config, ConfiguredEditor editor, bool live, out int assetsWithoutMeta)
+        public static bool Prepare(
+            ResolvedConfig config, ConfiguredEditor editor, bool live, string commandName, out int assetsWithoutMeta)
         {
             assetsWithoutMeta = 0;
             EditorInstall install = GetInstall(editor);
             string sandbox = editor.SandboxFolder;
-            string displayFolder = Path.GetRelativePath(config.Folder, sandbox);
+            string displayFolder = CommandHelpers.GetDisplayPath(sandbox);
 
             if (File.Exists(Path.Combine(sandbox, "ProjectSettings", "ProjectVersion.txt")))
-                Console.WriteLine($"{editor.Line}: {displayFolder} exists; refreshing it with {install.Version}");
+                Console.WriteLine($"{editor.MajorMinor}: {displayFolder} exists; refreshing it with {install.Version}");
             else
             {
                 if (Directory.Exists(sandbox) && Directory.EnumerateFileSystemEntries(sandbox).Any())
                 {
                     Console.Error.WriteLine(
-                        $"{editor.Line}: {displayFolder} exists but isn't a Unity project. Delete it, then try again.");
+                        $"{editor.MajorMinor}: {displayFolder} exists but isn't a Unity project. Delete it, then try again.");
                     return false;
                 }
 
-                Console.WriteLine($"{editor.Line}: creating {displayFolder} with {install.Version}");
+                Console.WriteLine($"{editor.MajorMinor}: creating {displayFolder} with {install.Version}");
                 string createLogPath = GetLogPath(sandbox, "unisandbox-create.log");
                 int exitCode = RunEditor(editor, createLogPath, "-createProject", sandbox);
                 if (exitCode != 0)
@@ -104,11 +113,11 @@ namespace UniSandbox
                 List<string> files = PackageSnapshot.FindFiles(package.Folder, config.SandboxRoot);
                 List<string> missing = PackageSnapshot.FindAssetsWithoutMeta(files);
                 assetsWithoutMeta += missing.Count;
-                WriteAssetsWithoutMeta(editor.Line, name, missing, config);
+                WriteAssetsWithoutMeta(editor.MajorMinor, name, missing, config, commandName);
                 bool updated = PackageSnapshot.Write(package.Folder, files, PackageSnapshot.GetPath(sandbox, name));
                 Console.WriteLine(updated
-                    ? $"{editor.Line}: packed {name} ({files.Count} files)"
-                    : $"{editor.Line}: {name} is unchanged since its last snapshot");
+                    ? $"{editor.MajorMinor}: packed {name} ({files.Count} files)"
+                    : $"{editor.MajorMinor}: {name} is unchanged since its last snapshot");
                 dependencies.Add((name, PackageSnapshot.GetReference(name)));
             }
 
@@ -117,7 +126,7 @@ namespace UniSandbox
                 foreach (string path in PackageSnapshot.DeleteOthers(sandbox, names))
                 {
                     Console.WriteLine(
-                        $"{editor.Line}: deleted {Path.GetRelativePath(config.Folder, path)}, because no configured " +
+                        $"{editor.MajorMinor}: deleted {CommandHelpers.GetDisplayPath(path)}, because no configured " +
                         "package uses it");
                 }
             }
@@ -125,7 +134,7 @@ namespace UniSandbox
             foreach (string idePackage in new[] { "com.unity.ide.visualstudio", "com.unity.ide.rider" })
             {
                 string? version = BundledPackages.FindVersion(install.DataFolder, idePackage);
-                if (version is null) Console.WriteLine($"{editor.Line}: {install.Version} doesn't bundle {idePackage}; leaving it out");
+                if (version is null) Console.WriteLine($"{editor.MajorMinor}: {install.Version} doesn't bundle {idePackage}; leaving it out");
                 else dependencies.Add((idePackage, version));
             }
 
@@ -133,23 +142,27 @@ namespace UniSandbox
             return true;
 
             static void WriteAssetsWithoutMeta(
-                UnityVersionLine line, string packageName, List<string> assets, ResolvedConfig config)
+                UnityMajorMinor majorMinor,
+                string packageName,
+                List<string> assets,
+                ResolvedConfig config,
+                string commandName)
             {
                 const int MaxListed = 10;
                 if (assets.Count == 0) return;
 
-                UnityVersionLine primaryLine = config.Editors.Find(candidate => candidate.IsPrimary)!.Line;
+                UnityMajorMinor primary = config.Editors.Find(candidate => candidate.IsPrimary)!.MajorMinor;
                 Console.Error.WriteLine(
-                    $"{line}: warning: this editor will ignore these files and folders in {packageName}, because " +
-                    "they have no .meta file. Let the primary editor import them first: focus it if it's open, or " +
-                    $"run create {primaryLine}.");
+                    $"{majorMinor}: warning: this editor will ignore these files and folders in {packageName}, " +
+                    "because they have no .meta file. Let the primary editor import them first: focus it if it's " +
+                    $"open, or run {commandName} {primary}.");
                 foreach (string asset in assets.Take(MaxListed)) Console.Error.WriteLine($"    {asset}");
                 if (assets.Count > MaxListed) Console.Error.WriteLine($"    and {assets.Count - MaxListed} more");
             }
         }
 
         public static EditorInstall GetInstall(ConfiguredEditor editor) =>
-            editor.Install ?? throw new InvalidOperationException($"No editor is installed for {editor.Line}.");
+            editor.Install ?? throw new InvalidOperationException($"No editor is installed for {editor.MajorMinor}.");
 
         private static int RunEditor(ConfiguredEditor editor, string logPath, params string[] arguments)
         {
@@ -159,7 +172,7 @@ namespace UniSandbox
 
         private static void WriteEditorFailure(ConfiguredEditor editor, int exitCode, string logPath)
         {
-            Console.Error.WriteLine($"{editor.Line}: the editor exited with code {exitCode}. Its log: {logPath}");
+            Console.Error.WriteLine($"{editor.MajorMinor}: the editor exited with code {exitCode}. Its log: {logPath}");
             foreach (string error in EditorLog.FindPackageErrors(logPath)) Console.Error.WriteLine($"    {error}");
         }
     }

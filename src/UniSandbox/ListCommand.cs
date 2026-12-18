@@ -11,16 +11,21 @@ namespace UniSandbox
             {
                 Description = "Also shows each editor's folder, compiler and .NET host paths.",
             };
+            Option<bool> allOption = new("--all")
+            {
+                Description = "With a config file, also lists every Unity editor installed through Unity Hub.",
+            };
             Command command = new(
                 "list",
                 $"Lists the Unity editors and packages configured in {ConfigFile.FileName}. Without a config " +
                 "file, lists the Unity editors installed through Unity Hub.");
             command.Options.Add(verboseOption);
+            command.Options.Add(allOption);
             command.SetAction(parseResult => Execute(
-                parseResult.GetValue(verboseOption), parseResult.GetValue(configOption)));
+                parseResult.GetValue(verboseOption), parseResult.GetValue(allOption), parseResult.GetValue(configOption)));
             return command;
 
-            static int Execute(bool verbose, FileInfo? configFile)
+            static int Execute(bool verbose, bool all, FileInfo? configFile)
             {
                 if (!OperatingSystem.IsLinux())
                 {
@@ -45,6 +50,12 @@ namespace UniSandbox
                 WriteConfiguredEditors(resolved, verbose);
                 Console.WriteLine();
                 WritePackages(resolved);
+                if (all)
+                {
+                    Console.WriteLine();
+                    WriteInstalledEditors(installs, verbose);
+                }
+
                 if (resolved.Problems.Count == 0) return 0;
 
                 Console.Error.WriteLine();
@@ -79,7 +90,7 @@ namespace UniSandbox
                         EditorCompiler? compiler = install is null ? null : EditorCompiler.Find(install.DataFolder);
                         string[] cells =
                         {
-                            editor.Line.ToString(),
+                            editor.MajorMinor.ToString(),
                             install?.Version.ToString() ?? "?",
                             compiler?.RoslynVersion ?? "?",
                             compiler?.RuntimeVersion ?? "?",
@@ -92,7 +103,7 @@ namespace UniSandbox
                         rows.Add((cells, details));
                     }
 
-                    WriteTable(new[] { "LINE", "VERSION", "ROSLYN", ".NET", "SANDBOX", "" }, rows);
+                    WriteTable(new[] { "EDITOR", "VERSION", "ROSLYN", ".NET", "SANDBOX", "" }, rows);
                 }
 
                 static void WritePackages(ResolvedConfig config)

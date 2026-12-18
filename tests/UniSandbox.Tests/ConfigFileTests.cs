@@ -63,6 +63,48 @@ namespace UniSandbox.Tests
             Assert.That(() => ConfigFile.Load(path), Throws.InstanceOf<JsonException>());
         }
 
+        [TestCase("null", "The config must be a JSON object.")]
+        [TestCase("[]", "The config must be a JSON object.")]
+        [TestCase("""{ "packages": [] }""", "\"editors\" is missing.")]
+        [TestCase("{}", "\"editors\" and \"packages\" are missing.")]
+        [TestCase("""{ "editors": null, "packages": [] }""", "\"editors\" can't be null.")]
+        [TestCase("""{ "editors": [], "packages": null }""", "\"packages\" can't be null.")]
+        [TestCase("""{ "editors": "6000.0", "packages": [] }""", "\"editors\" must be a list of strings.")]
+        [TestCase("""{ "editors": [6000.0], "packages": [] }""", "\"editors\" must be a list of strings.")]
+        [TestCase("""{ "editors": [], "packages": {} }""", "\"packages\" must be a list of strings.")]
+        [TestCase("""{ "editors": [], "packages": [], "sandboxDir": 5 }""", "\"sandboxDir\" must be a string.")]
+        [TestCase("""{ "editors": [], "packages": [], "editor": [] }""", "Unknown key \"editor\".")]
+        [TestCase("""{ "Editors": [], "packages": [] }""", "Unknown key \"Editors\".")]
+        public void Load_DescribesTheProblem(string json, string expected)
+        {
+            string path = WriteConfig(m_root, json);
+
+            Assert.That(() => ConfigFile.Load(path), Throws.InstanceOf<JsonException>().With.Message.EqualTo(expected));
+        }
+
+        [TestCase("""{ "editors": [] "packages": [] }""")]
+        [TestCase("""{ "editors": [], "packages": [] } x""")]
+        [TestCase("""{ "editors": [], "packages": [] """)]
+        public void Load_LeavesTheLocationOutOfTheMessage(string json)
+        {
+            string path = WriteConfig(m_root, json);
+
+            Assert.That(
+                () => ConfigFile.Load(path),
+                Throws.InstanceOf<JsonException>().With.Message.Not.Contain("LineNumber"));
+        }
+
+        [Test]
+        public void Load_KeepsTheLocation()
+        {
+            string path = WriteConfig(m_root, "{ \"editors\": [], \"packages\": [],\n  \"editor\": [] }");
+
+            JsonException exception = Assert.Throws<JsonException>(() => ConfigFile.Load(path));
+
+            Assert.That(exception.LineNumber, Is.EqualTo(1));
+            Assert.That(exception.BytePositionInLine, Is.EqualTo(11));
+        }
+
         [Test]
         public void Find_SearchesParentFolders()
         {

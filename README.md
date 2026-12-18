@@ -46,9 +46,9 @@ UniSandbox reads a `unisandbox.json` file, usually at your repository's root. It
 
 Run each command as `dotnet unisandbox <command>`. Where a command takes versions, give the major.minor versions of editors in your config, such as `6000.5`. Every command accepts `--config <path>` to use a specific config file.
 
-### `list`
+### `list [--all] [--verbose]`
 
-Shows the configured Unity editors and packages, and reports any problem with the config. Without a config file, it lists every Unity editor installed through Unity Hub.
+Shows the configured Unity editors and packages, and reports any problem with the config. Without a config file, or with `--all`, it lists every Unity editor installed through Unity Hub. With `--verbose`, it also shows each editor's folder and compiler paths.
 
 ### `create [version…]`
 
@@ -86,12 +86,11 @@ Each sandbox includes the IDE integration packages bundled with its Unity editor
 
 ## AI Declaration
 
-This repository follows the [AI-DECLARATION.md](https://ai-declaration.md) convention. See [AI-DECLARATION.md](AI-DECLARATION.md) for the models used and how AI was involved.
-
+This repository follows the [AI-DECLARATION.md](https://ai-declaration.md) convention. See [AI-DECLARATION.md](https://github.com/nandos13/UniSandbox/blob/main/AI-DECLARATION.md) for the models used and how AI was involved.
 
 ## License
 
-UniSandbox is released under the [MIT License](LICENSE.md).
+UniSandbox is released under the [MIT License](https://github.com/nandos13/UniSandbox/blob/main/LICENSE.md). It includes third-party software, listed in [THIRD-PARTY-NOTICES.md](https://github.com/nandos13/UniSandbox/blob/main/THIRD-PARTY-NOTICES.md).
 
 ## Trademarks
 

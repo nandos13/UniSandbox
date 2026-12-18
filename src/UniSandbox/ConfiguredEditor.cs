@@ -1,5 +1,5 @@
 namespace UniSandbox
 {
     internal sealed record ConfiguredEditor(
-        UnityVersionLine Line, EditorInstall? Install, string SandboxFolder, bool IsPrimary);
+        UnityMajorMinor MajorMinor, EditorInstall? Install, string SandboxFolder, bool IsPrimary);
 }
