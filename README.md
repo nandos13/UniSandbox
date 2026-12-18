@@ -1,3 +1,6 @@
+[![NuGet](https://img.shields.io/nuget/v/JakePerry.UniSandbox)](https://www.nuget.org/packages/JakePerry.UniSandbox)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/nandos13/UniSandbox/blob/main/LICENSE.md)
+![Platform: Linux](https://img.shields.io/badge/platform-Linux-lightgrey)
 [![AI-DECLARATION: copilot](https://img.shields.io/badge/䷼%20AI--DECLARATION-copilot-fee2e2?labelColor=fee2e2)](https://ai-declaration.md)
 
 # UniSandbox
