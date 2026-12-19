@@ -7,6 +7,7 @@ namespace UniSandbox
         string SandboxRoot,
         List<ConfiguredEditor> Editors,
         List<ConfiguredPackage> Packages,
+        bool RunTests,
         List<string> Problems)
     {
         public static ResolvedConfig Resolve(ConfigFile file, string folder, IReadOnlyList<EditorInstall> installs)
@@ -81,7 +82,7 @@ namespace UniSandbox
                 packages.Add(new(packageFolder, name));
             }
 
-            return new(folder, sandboxRoot, editors, packages, problems);
+            return new(folder, sandboxRoot, editors, packages, file.RunTests ?? ConfigFile.DefaultRunTests, problems);
 
             static bool ImportsFolder(string packageFolder, string folder)
             {

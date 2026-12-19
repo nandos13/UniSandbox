@@ -7,23 +7,40 @@ namespace UniSandbox
         public static string GetLogPath(string sandboxFolder, string fileName) =>
             Path.Combine(sandboxFolder, "Logs", fileName);
 
-        public static SandboxResult Create(
-            ResolvedConfig config,
-            ConfiguredEditor editor,
-            string commandName,
-            out int assetsWithoutMeta,
-            out bool toolFailed)
+        public static SandboxReport Create(
+            ResolvedConfig config, ConfiguredEditor editor, string commandName, bool runTests)
         {
             Stopwatch stopwatch = Stopwatch.StartNew();
-            toolFailed = false;
-            if (!Prepare(config, editor, live: editor.IsPrimary, commandName, out assetsWithoutMeta))
-                return SandboxResult.Failed;
+            if (!Prepare(config, editor, live: editor.IsPrimary, commandName, out int assetsWithoutMeta))
+                return new(SandboxResult.Failed, assetsWithoutMeta, ToolFailed: false, Tests: null);
 
-            Console.WriteLine($"{editor.MajorMinor}: importing packages");
             string sandbox = editor.SandboxFolder;
             string logPath = GetLogPath(sandbox, "unisandbox-import.log");
-            int exitCode = RunEditor(editor, logPath, "-projectPath", sandbox);
+            string resultsPath = GetLogPath(sandbox, "unisandbox-tests.xml");
+            int exitCode;
+            if (runTests)
+            {
+                Console.WriteLine($"{editor.MajorMinor}: importing packages and running tests");
+                if (File.Exists(resultsPath)) File.Delete(resultsPath);
+
+                // -runTests imports and compiles first, then exits once the tests have run. With -quit, the editor
+                // exits before running them.
+                exitCode = RunEditor(
+                    editor,
+                    logPath,
+                    "-projectPath", sandbox,
+                    "-runTests",
+                    "-testPlatform", "EditMode",
+                    "-testResults", resultsPath);
+            }
+            else
+            {
+                Console.WriteLine($"{editor.MajorMinor}: importing packages");
+                exitCode = RunEditor(editor, logPath, "-quit", "-projectPath", sandbox);
+            }
+
             List<CompilerMessage> messages = EditorLog.FindCompilerMessages(logPath);
+            TestRun? tests = runTests ? TestRun.Read(resultsPath) : null;
 
             SandboxResult result = SandboxResult.Ready;
             if (exitCode != 0 && EditorLog.HasCompileFailure(logPath))
@@ -32,15 +49,27 @@ namespace UniSandbox
                 Console.Error.WriteLine($"{editor.MajorMinor}: the code doesn't compile. Its log: {logPath}");
                 WriteMessages(config, sandbox, messages.FindAll(message => message.IsError));
             }
+            else if (tests is { Failed: > 0 })
+            {
+                result = SandboxResult.TestsFailed;
+                Console.Error.WriteLine(
+                    $"{editor.MajorMinor}: {tests.Failed} of {TestRun.CountTests(tests.Total)} failed. Its results: " +
+                    resultsPath);
+                WriteTestFailures(config, sandbox, tests.Failures);
+            }
             else if (exitCode != 0)
             {
                 result = SandboxResult.Failed;
                 WriteEditorFailure(editor, exitCode, logPath);
             }
+            else if (runTests && tests is null)
+            {
+                result = SandboxResult.Failed;
+                Console.Error.WriteLine($"{editor.MajorMinor}: the editor wrote no test results. Its log: {logPath}");
+            }
 
             List<CompilerMessage> toolFailures = messages.FindAll(message => !message.IsError);
-            toolFailed = toolFailures.Count > 0;
-            if (toolFailed)
+            if (toolFailures.Count > 0)
             {
                 Console.Error.WriteLine(
                     $"{editor.MajorMinor}: warning: a source generator or analyzer failed, so code it provides may be " +
@@ -50,7 +79,7 @@ namespace UniSandbox
 
             if (result == SandboxResult.Ready)
                 Console.WriteLine($"{editor.MajorMinor}: ready, in {stopwatch.Elapsed.TotalSeconds:F0} seconds");
-            return result;
+            return new(result, assetsWithoutMeta, ToolFailed: toolFailures.Count > 0, tests);
 
             static void WriteMessages(ResolvedConfig config, string sandbox, List<CompilerMessage> messages)
             {
@@ -65,6 +94,27 @@ namespace UniSandbox
                 }
 
                 if (messages.Count > MaxListed) Console.Error.WriteLine($"    and {messages.Count - MaxListed} more");
+            }
+
+            static void WriteTestFailures(ResolvedConfig config, string sandbox, List<TestFailure> failures)
+            {
+                const int MaxListed = 20;
+                const int MaxMessageLines = 10;
+                foreach (TestFailure failure in failures.Take(MaxListed))
+                {
+                    string location = failure.FilePath is null
+                        ? ""
+                        : CommandHelpers.GetDisplayPath(
+                            PackageSnapshot.GetSourcePath(sandbox, config.Packages, failure.FilePath)) +
+                            $"({failure.Line}): ";
+                    Console.Error.WriteLine($"    {location}{failure.Name}");
+                    foreach (string line in failure.Message.Take(MaxMessageLines))
+                        Console.Error.WriteLine(line.Length == 0 ? "" : $"        {line}");
+                    if (failure.Message.Count > MaxMessageLines)
+                        Console.Error.WriteLine($"        and {failure.Message.Count - MaxMessageLines} more lines");
+                }
+
+                if (failures.Count > MaxListed) Console.Error.WriteLine($"    and {failures.Count - MaxListed} more");
             }
         }
 
@@ -89,7 +139,7 @@ namespace UniSandbox
 
                 Console.WriteLine($"{editor.MajorMinor}: creating {displayFolder} with {install.Version}");
                 string createLogPath = GetLogPath(sandbox, "unisandbox-create.log");
-                int exitCode = RunEditor(editor, createLogPath, "-createProject", sandbox);
+                int exitCode = RunEditor(editor, createLogPath, "-quit", "-createProject", sandbox);
                 if (exitCode != 0)
                 {
                     WriteEditorFailure(editor, exitCode, createLogPath);

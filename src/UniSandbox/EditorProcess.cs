@@ -15,7 +15,7 @@ namespace UniSandbox
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
             };
-            foreach (string argument in new[] { "-batchmode", "-nographics", "-quit", "-logFile", logPath })
+            foreach (string argument in new[] { "-batchmode", "-nographics", "-logFile", logPath })
                 startInfo.ArgumentList.Add(argument);
             foreach (string argument in arguments) startInfo.ArgumentList.Add(argument);
 

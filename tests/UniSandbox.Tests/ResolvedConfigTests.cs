@@ -200,14 +200,28 @@ namespace UniSandbox.Tests
             Assert.That(config.Problems, Is.Empty);
         }
 
+        [TestCase(null, true)]
+        [TestCase(true, true)]
+        [TestCase(false, false)]
+        public void Resolve_RunsTestsUnlessTheConfigTurnsThemOff(bool? runTests, bool expected)
+        {
+            ResolvedConfig config = Resolve(new[] { "6000.0" }, runTests: runTests);
+
+            Assert.That(config.RunTests, Is.EqualTo(expected));
+        }
+
         private ResolvedConfig Resolve(
-            IReadOnlyList<string> editors, IReadOnlyList<string>? packages = null, string? sandboxDir = null)
+            IReadOnlyList<string> editors,
+            IReadOnlyList<string>? packages = null,
+            string? sandboxDir = null,
+            bool? runTests = null)
         {
             ConfigFile file = new()
             {
                 SandboxDir = sandboxDir,
                 Editors = editors,
                 Packages = packages ?? new[] { CreatePackage("Package", """{ "name": "com.example.package" }""") },
+                RunTests = runTests,
             };
             string[] installed = { "2023.2.22f1", "6000.0.80f1", "6000.0.85f2", "6000.1.0f1", "6000.5.6f1" };
             return ResolvedConfig.Resolve(file, m_root, installed.Select(Install).ToList());

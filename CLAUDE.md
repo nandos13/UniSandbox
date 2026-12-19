@@ -35,7 +35,8 @@ editor. It is a .NET command-line tool, and runs outside Unity.
 | `Program.cs` | The root command: creates the shared `--config` option and adds each command. |
 | `ListCommand.cs`, `CreateCommand.cs`, `OpenCommand.cs`, `CheckCommand.cs` | One command each. |
 | `CommandHelpers.cs` | What several commands share: loading the config, finding installs, selecting editors by major.minor version, deciding whether a sandbox can be refreshed now, the git warning, and showing a path relative to the current folder. |
-| `SandboxBuilder.cs` | Prepares a sandbox (creates it if needed, sets its manifest, packs its snapshots) and runs its headless import, returning a `SandboxResult`. |
+| `SandboxBuilder.cs` | Prepares a sandbox (creates it if needed, sets its manifest, packs its snapshots) and runs its headless import, with its EditMode tests if asked, returning a `SandboxReport`. |
+| `TestRun.cs` | Reads a test run's NUnit results file: the counts, and each failed test (`TestFailure`) with its message and the first stack frame that has a file. |
 | `SandboxManifest.cs` | Edits a sandbox's `Packages/manifest.json` through `JsonNode`, keeping every entry the tool doesn't own. |
 | `PackageSnapshot.cs` | Packs a package's snapshot, lists its assets without a `.meta`, and maps a path in the package cache back to the package's own folder. |
 | `SandboxLock.cs` | Whether an editor has a sandbox open. |
@@ -151,6 +152,12 @@ Give a package a `Tests/` asmdef with the `UNITY_INCLUDE_TESTS` define constrain
   `Microsoft.CodeAnalysis.CSharp` no newer than the oldest editor's Roslyn, and give its DLL a
   `.meta` with the `RoslynAnalyzer` label and every platform turned off.
 
+- a failing test, and one that throws: every editor fails, with each test's message at the
+  package's own path, and exit code 1. An ignored test shows as skipped;
+- `--no-tests`, and a config with `"runTests": false`: `tests not run`; that config with `--tests`
+  runs them; both flags together are a usage error;
+- a project with no tests: `passed, no tests`.
+
 Run some of these from a subfolder, such as a package's `Runtime/`: each error's path should be
 relative to it.
 
@@ -238,8 +245,11 @@ supported editor's format is ever committed.**
   the primary's import writes any new `.meta` files before the other sandboxes' snapshots are
   packed.
 - **A primary that fails before compiling,** such as on a package error, stops `create` and `check`:
-  the same error would follow in every sandbox. A compile error doesn't stop them, because the
-  import still writes the `.meta` files.
+  the same error would follow in every sandbox. A compile error or a failing test doesn't stop them,
+  because the import still writes the `.meta` files.
+- **Only `check` runs tests.** `create` and `open` only import. `check` runs the EditMode tests
+  unless the config's `"runTests": false` or `--no-tests` turns them off; `--tests` turns them on
+  whatever the config says.
 - **An open sandbox is never touched.** `create` and `check` skip it, and `open` refuses it. The
   same goes for the primary while another sandbox is open with the live package folders: only one
   editor at a time may have them.
@@ -253,8 +263,9 @@ supported editor's format is ever committed.**
 ### How `check` decides
 
 It passes or fails an editor only on what gives the same answer on every run: the exit code, the
-log's compile errors (of any ID, so an analyzer's own errors count), and the tool's own scan for
-missing `.meta` files in a snapshot. Generator and analyzer failures (CS8784, CS8785, CS8032 and
+log's compile errors (of any ID, so an analyzer's own errors count), the failed tests in the NUnit
+results file, and the tool's own scan for missing `.meta` files in a snapshot. A test counts as long
+as the consumer's tests are deterministic. Generator and analyzer failures (CS8784, CS8785, CS8032 and
 AD0001) are shown, and the editor's result says `passed, with warnings`, but they don't fail it,
 because the log shows one only in the primary, and only on a run that recompiles; see
 [Compiling](#compiling). The reliable check is a consumer's test-harness package that uses what its
@@ -273,6 +284,8 @@ generator produces: a broken generator then shows up as a compile error.
   with `.` or ending with `~`.
 - **Machine-specific settings,** such as the Hub's install location, are found automatically. There's
   no override.
+- **`"runTests"` covers the tests `check` can run,** EditMode tests only for now. PlayMode tests would
+  get a key of their own, so that its meaning never changes.
 
 ---
 
@@ -451,6 +464,34 @@ In batch mode, with 6000.0 using the live packages and 6000.5 the snapshots.
   `UNITY_INCLUDE_TESTS` define constraint is imported but not compiled. `com.unity.test-framework`,
   which the IDE packages bring in, provides the test runner assemblies and NUnit.
 
+### Running tests
+
+In batch mode, with `-runTests -testPlatform EditMode -testResults <file>`, in sandboxes made by
+the tool; 6000.0 with the live packages and 6000.5 with the snapshots.
+
+- **Unity 6 includes the test framework** as a built-in package: `com.unity.test-framework` 1.6.0 in
+  6000.0 and 1.7.0 in 6000.5, with `"source": "builtin"` in `packages-lock.json`.
+- **Leave out `-quit`.** A `-runTests` run imports and compiles the project, runs the tests, then exits
+  by itself. With `-quit`, the editor exits after the import, without running any tests or writing
+  results.
+- **The exit code is 0 when every test passes, or there are none, and 2 when one fails.** The log's
+  last test line says so: `Test run completed. Exiting with code 2 (Failed). One or more tests
+  failed.`, or `… (Ok). No tests were executed.`
+- **A compile error ends the run as it ends an import:** exit code 1, the log ending with `Scripts
+  have compiler errors.`, and no results file.
+- **The results file is NUnit 3 XML.** `<test-run>` has `total`, `passed`, `failed` and `skipped`
+  counts; an ignored test counts as `skipped`. Each `<test-case>` has a `fullname` and a `result`,
+  and a failed one has a `<failure>` with a `<message>`, its lines indented two spaces, and a
+  `<stack-trace>`.
+- **A stack frame names a file as `in <path>:<line>`:** the absolute path for a live package, and
+  `./Library/PackageCache/<name>@<suffix>/<path in the package>` for a snapshot. A frame without a
+  file ends `in <hexadecimal ID>:0`.
+- **Only the configured packages' tests run:** a package's tests are found only when it's listed
+  under `"testables"`, and Unity's own packages aren't.
+- **`-nographics` works** for EditMode tests.
+- **It costs little:** about a second more than a plain import when nothing recompiles (7 seconds
+  against 6 in 6000.0).
+
 ---
 
 ## Porting to Windows and macOS
@@ -579,9 +620,10 @@ The tool's public surface is its help text, its output and its exit codes. The t
   stops at a limit, with `and N more`.
 - **A message gives its reason after ", because",** as in `skipped, because its sandbox is open in
   an editor`, and says what to do when there's a fix: `Delete it, then try again.` A failure ends
-  with `Its log: <path>`.
+  with `Its log: <path>`, or `Its results: <path>` for failed tests.
 - **A path is shown relative to the current folder,** so that a terminal can open it, with any
-  location after it as `(line,column)`, counted from 1: `Runtime/Greeting.cs(5,48): error CS1002`.
+  location after it as `(line,column)` or `(line)`, counted from 1:
+  `Runtime/Greeting.cs(5,48): error CS1002`.
   Two exceptions: a log's path is shown in full, and `list`'s tables show paths relative to the
   config's folder, as the config gives them.
 - **The exit code is 0 for success and 1 for any failure.** There are no others.

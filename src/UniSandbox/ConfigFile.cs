@@ -8,11 +8,13 @@ namespace UniSandbox
     {
         public const string FileName = "unisandbox.json";
         public const string DefaultSandboxDir = "Sandboxes";
+        public const bool DefaultRunTests = true;
         private const string NotAnObject = "The config must be a JSON object.";
 
         public string? SandboxDir { get; init; }
         public required IReadOnlyList<string> Editors { get; init; }
         public required IReadOnlyList<string> Packages { get; init; }
+        public bool? RunTests { get; init; }
 
         public static string? Find(string startFolder)
         {
@@ -68,6 +70,7 @@ namespace UniSandbox
                 {
                     if (exception.Path == "$") return NotAnObject;
                     if (key == "sandboxDir") return "\"sandboxDir\" must be a string.";
+                    if (key == "runTests") return "\"runTests\" must be true or false.";
                     if (key is "editors" or "packages") return $"\"{key}\" must be a list of strings.";
                 }
 

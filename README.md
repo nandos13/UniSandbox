@@ -36,7 +36,8 @@ UniSandbox reads a `unisandbox.json` file, usually at your repository's root. It
 {
   "editors": ["6000.0", "6000.5"],              // major.minor versions, or exact versions such as "6000.0.85f2"
   "packages": ["UnityPackage", "TestHarness"],  // package folders, relative to this file
-  "sandboxDir": "Sandboxes"                     // optional; this is the default
+  "sandboxDir": "Sandboxes",                    // optional; this is the default
+  "runTests": true                              // optional; this is the default
 }
 ```
 
@@ -44,6 +45,7 @@ UniSandbox reads a `unisandbox.json` file, usually at your repository's root. It
 - Comments and trailing commas are allowed.
 - Add the sandbox folder to your `.gitignore`. UniSandbox warns you if git doesn't ignore it.
 - If a package folder contains the sandbox folder, as with a package at your repository's root, end the sandbox folder's name with `~`, such as `Sandboxes~`, so that Unity editors ignore it.
+- `"runTests": false` makes `check` only compile, unless you run it with `--tests`.
 
 ## Usage
 
@@ -69,11 +71,14 @@ Refreshes a sandbox, creating it if needed, and opens it in its Unity editor. Wi
 - With `--live`, a newer editor's sandbox uses your package folders directly instead of snapshots, so you can edit code that only that version compiles. That editor may write `.meta` files in its own format, so check for `.meta` changes before you commit. The next `open` or `create` without `--live` puts the snapshots back.
 - Only one sandbox that uses your package folders can be open at a time.
 
-### `check [version…]`
+### `check [version…] [--tests | --no-tests]`
 
-Does what `create` does, then shows whether each sandbox passed. It exits with code 0 only if every one did.
+Does what `create` does, runs your packages' EditMode tests in each sandbox, then shows whether each sandbox passed. It exits with code 0 only if every one did.
 
-- A sandbox fails if your code doesn't compile in it, or if its snapshot has a file without a `.meta` file.
+- A sandbox fails if your code doesn't compile in it, if a test fails, or if its snapshot has a file without a `.meta` file.
+- It shows each failed test with its message, at the path of the file in your package.
+- The tests run in the same Unity editor launch that compiles your code, so they add little more than their own running time. PlayMode tests aren't run.
+- With `--no-tests`, it only compiles. With `--tests`, it runs the tests even if your config sets `"runTests": false`.
 - A sandbox that's open in a Unity editor can't be checked, so the check doesn't pass. Name the other versions to check just those.
 - It also shows any source generator or analyzer that failed, but doesn't fail the check for it, because the Unity editor logs these only when it recompiles. To catch a broken generator, use what it generates in code that must compile, such as a test package.
 

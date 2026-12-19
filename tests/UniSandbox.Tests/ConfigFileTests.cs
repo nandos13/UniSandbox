@@ -27,6 +27,7 @@ namespace UniSandbox.Tests
                   "sandboxDir": "Build/Sandboxes",
                   "editors": ["6000.0", "6000.5.6f1",],
                   "packages": ["UnityPackage"],
+                  "runTests": false,
                 }
                 """);
 
@@ -35,6 +36,7 @@ namespace UniSandbox.Tests
             Assert.That(config.SandboxDir, Is.EqualTo("Build/Sandboxes"));
             Assert.That(config.Editors, Is.EqualTo(new[] { "6000.0", "6000.5.6f1" }));
             Assert.That(config.Packages, Is.EqualTo(new[] { "UnityPackage" }));
+            Assert.That(config.RunTests, Is.False);
         }
 
         [TestCase("""{ "editors": [], "packages": [] }""")]
@@ -44,6 +46,15 @@ namespace UniSandbox.Tests
             string path = WriteConfig(m_root, json);
 
             Assert.That(ConfigFile.Load(path).SandboxDir, Is.Null);
+        }
+
+        [TestCase("""{ "editors": [], "packages": [] }""")]
+        [TestCase("""{ "editors": [], "packages": [], "runTests": null }""")]
+        public void Load_LeavesAnOmittedRunTestsNull(string json)
+        {
+            string path = WriteConfig(m_root, json);
+
+            Assert.That(ConfigFile.Load(path).RunTests, Is.Null);
         }
 
         [TestCase("")]
@@ -73,6 +84,8 @@ namespace UniSandbox.Tests
         [TestCase("""{ "editors": [6000.0], "packages": [] }""", "\"editors\" must be a list of strings.")]
         [TestCase("""{ "editors": [], "packages": {} }""", "\"packages\" must be a list of strings.")]
         [TestCase("""{ "editors": [], "packages": [], "sandboxDir": 5 }""", "\"sandboxDir\" must be a string.")]
+        [TestCase("""{ "editors": [], "packages": [], "runTests": "yes" }""", "\"runTests\" must be true or false.")]
+        [TestCase("""{ "editors": [], "packages": [], "runTests": 1 }""", "\"runTests\" must be true or false.")]
         [TestCase("""{ "editors": [], "packages": [], "editor": [] }""", "Unknown key \"editor\".")]
         [TestCase("""{ "Editors": [], "packages": [] }""", "Unknown key \"Editors\".")]
         public void Load_DescribesTheProblem(string json, string expected)

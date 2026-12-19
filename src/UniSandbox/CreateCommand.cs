@@ -42,7 +42,7 @@ namespace UniSandbox
                         continue;
                     }
 
-                    SandboxResult result = SandboxBuilder.Create(config, editor, "create", out _, out _);
+                    SandboxResult result = SandboxBuilder.Create(config, editor, "create", runTests: false).Result;
                     if (result == SandboxResult.Ready) continue;
 
                     succeeded = false;
