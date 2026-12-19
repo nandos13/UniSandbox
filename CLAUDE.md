@@ -23,7 +23,7 @@ editor. It is a .NET command-line tool, and runs outside Unity.
 | `Directory.Build.props` | Settings shared by every project: `Nullable`, `EnforceCodeStyleInBuild` and `EnableNETAnalyzers`. |
 | `src/UniSandbox/` | The tool: a console app packed as a .NET tool, with the command name `unisandbox`. It targets `net10.0` with `RollForward=Major`, so it also runs on later .NET versions without a rebuild. |
 | `tests/UniSandbox.Tests/` | NUnit tests. They reach the tool's `internal` types through `InternalsVisibleTo`. |
-| `README.md` | The user documentation, the GitHub landing page, and the package's page on nuget.org. See [Public docs](#public-docs-and-unity-trademarks). |
+| `README.md` | The user documentation, the GitHub landing page, and the package's page on nuget.org, which is why its links to files in the repo are absolute URLs. See [Public docs](#public-docs-and-unity-trademarks). |
 | `LICENSE.md` | The MIT licence. |
 | `THIRD-PARTY-NOTICES.md` | The licence of each third-party library that ships in the tool package: System.CommandLine. Update it when one is added, removed or relicensed. |
 | `AI-DECLARATION.md` | How AI was used to build the tool, in the [AI-DECLARATION.md](https://ai-declaration.md) format. Update it when that changes. Its `level` is also on the badge at the top of `README.md`. |
@@ -153,21 +153,6 @@ Give a package a `Tests/` asmdef with the `UNITY_INCLUDE_TESTS` define constrain
 
 Run some of these from a subfolder, such as a package's `Runtime/`: each error's path should be
 relative to it.
-
-### Releasing
-
-A release is the tool package on nuget.org, published by a maintainer with their own API key.
-
-1. Set `<Version>` in `src/UniSandbox/UniSandbox.csproj`.
-2. Run the checks above, including the tool package's.
-3. Pack it from a clean tree at the release's commit, which the package records:
-   `dotnet pack src/UniSandbox -c Release -o <folder>`.
-4. Push it: `dotnet nuget push <folder>/JakePerry.UniSandbox.<version>.nupkg --api-key <key>
-   --source https://api.nuget.org/v3/index.json`.
-5. Tag the release's commit `v<version>`, and push the tag.
-
-The package page on nuget.org shows the packed `README.md`, which is why its links to files in the
-repo are absolute GitHub URLs. A relative link would be broken there.
 
 ---
 
