@@ -23,6 +23,7 @@ editor. It is a .NET command-line tool, and runs outside Unity.
 | `Directory.Build.props` | Settings shared by every project: `Nullable`, `EnforceCodeStyleInBuild` and `EnableNETAnalyzers`. |
 | `src/UniSandbox/` | The tool: a console app packed as a .NET tool, with the command name `unisandbox`. It targets `net10.0` with `RollForward=Major`, so it also runs on later .NET versions without a rebuild. |
 | `tests/UniSandbox.Tests/` | NUnit tests. They reach the tool's `internal` types through `InternalsVisibleTo`. |
+| `.github/workflows/release.yml` | Publishes the tool to nuget.org when a tag such as `v0.1.0` is pushed: it runs the tests, packs with the tag's version rather than the project file's `<Version>`, and pushes through nuget.org's trusted publishing, so no API key is stored. The trusted publishing policy names this file, so renaming it stops publishing. |
 | `README.md` | The user documentation, the GitHub landing page, and the package's page on nuget.org, which is why its links to files in the repo are absolute URLs. See [Public docs](#public-docs-and-unity-trademarks). |
 | `LICENSE.md` | The MIT licence. |
 | `THIRD-PARTY-NOTICES.md` | The licence of each third-party library that ships in the tool package: System.CommandLine. Update it when one is added, removed or relicensed. |
